@@ -181,14 +181,14 @@ const Rules = (() => {
   }
 
   /* Special finds at the very bottom: fixed value and weight. */
-  const SPECIALS = { elder: { value: 180, weight: 2.2 }, jar: { value: 140, weight: 3.2 } };
+  const SPECIALS = { elder: { value: 100, weight: 2.2 }, jar: { value: 70, weight: 3.2 } };
   const valueOf = c => (c.sp ? SPECIALS[c.sp].value : priceOf(c.kind, c.size));
   const kgOf = c => (c.sp ? SPECIALS[c.sp].weight : weightOf(c.kind, c.size));
   /* What the sea brings today, the same every time the day is loaded: a sunken jar in the deep wall (3) or the trench (4), a current in the trench. */
   function dayEvent(run) {
     const r = makeRng(((run.seed | 0) * 131 + run.day * 977 + 5) >>> 0); r(); r(); r(); const a = r(), b = r(), c = r();
     /* in the first week the jar always lies in the deep wall, where a cotton suit can reach it and get back */
-    return { jar: run.day > 0 && a < 0.4 ? (run.day < DAYS || b < 0.5 ? 3 : 4) : null, current: run.day > 1 && c < 0.3 };
+    return { jar: run.day > 0 && a < 0.25 ? (run.day < DAYS || b < 0.5 ? 3 : 4) : null, current: run.day > 1 && c < 0.3 };
   }
   function sell(run, items) { let v = 0; for (const c of items) v += valueOf(c); run.money += v; return v; }
   function endDay(run) {
@@ -279,13 +279,13 @@ const Rules = (() => {
   }
 
   /* Saves: plain data only; the rng is stored as its state. */
-  function serializeRun(run) { return { seed: run.seed, rs: run.rnd.state(), reef: run.reef, money: run.money, paid: run.paid, week: run.week, day: run.day, gear: run.gear, alive: run.alive, failedWeek: run.failedWeek, stats: run.stats || {} }; }
+  function serializeRun(run) { return { seed: run.seed, rs: run.rnd.state(), reef: run.reef, money: run.money, paid: run.paid, week: run.week, day: run.day, gear: run.gear, alive: run.alive, failedWeek: run.failedWeek, stats: run.stats || {}, evening: !!run.evening }; }
   function restoreRun(o) {
     if (!o || typeof o !== 'object' || !o.reef || !Array.isArray(o.reef.items) || typeof o.money !== 'number' || !o.gear) return null;
     for (const c of o.reef.items) if (!KINDS[c.kind] || !(c.zone >= 0 && c.zone < ZONES.length) || !isFinite(c.size) || !isFinite(c.x) || !isFinite(c.d)) return null;
     for (const g in GEAR) if (!(o.gear[g] >= 0 && o.gear[g] < GEAR[g].levels.length)) return null;
     if (!(o.week >= 0 && o.week <= WEEKS) || !(o.day >= 0 && o.day <= WEEKS * DAYS)) return null;
-    const run = { seed: o.seed | 0, rnd: makeRng(o.seed | 0), reef: o.reef, money: o.money, paid: o.paid || 0, week: o.week, day: o.day, gear: o.gear, alive: o.alive !== false, failedWeek: o.failedWeek, stats: o.stats || {}, log: [] };
+    const run = { seed: o.seed | 0, rnd: makeRng(o.seed | 0), reef: o.reef, money: o.money, paid: o.paid || 0, week: o.week, day: o.day, gear: o.gear, alive: o.alive !== false, failedWeek: o.failedWeek, stats: o.stats || {}, evening: o.evening === true, log: [] };
     run.rnd.state(o.rs >>> 0 || 1); return run;
   }
   return { makeRng, ZX, REEF_W, serializeRun, restoreRun, SPECIALS, valueOf, kgOf, dayEvent, KINDS, KIND_IDS, ZONES, WEEKS, DAYS, DIVE_MIN, DUES, GEAR, priceOf, weightOf, sizeFrac, ripe, newReef, growNight, newRun, breathOf, speedOf, capOf, skillOf, ascentSpeed, descentSpeed, dive, diveReckless, sell, endDay, canBuy, buy, restock, RESTOCK_COST, reachable, planRoute, stewardPool, pickTargets, botShop, simulateRun };
@@ -304,8 +304,8 @@ const STRS = {
       suit: ['Cotton clothes', 'Rubber wetsuit', 'Wetsuit + lead belt'], fins: ['Old fins', 'Rubber fins', 'Long fins'],
       net: ['Small net', 'Net bag', 'Big net bag'], hook: ['Iron hook', 'Forged hook', 'Master\'s hook']
     },
-    gearFx: { suit: s => s + ' s of breath', fins: v => 'swim ' + v + ' m/s', net: n => n + ' catches a dive', hook: k => 'work ' + Math.round((1 - k) * 100) + '% faster' },
-    breath: 'BREATH', net: 'NET', dives: 'Dives left', week: w => 'Week ' + w, day: d => 'Day ' + d, owed: (n, d) => 'Owe ' + n + ' in ' + d + (d === 1 ? ' day' : ' days'), depth: m => m.toFixed(1) + ' m',
+    gearFx: { suit: s => s + ' s of breath', fins: v => 'swim ' + v + ' m/s', net: n => n + ' catches a dive', hook: k => (k >= 1 ? 'plain' : 'knacks ' + Math.round((1 - k) * 100) + '% quicker') },
+    breath: 'BREATH', net: 'NET', dives: 'Dives left', week: w => 'Week ' + w, day: d => 'Day ' + d, owed: (n, d) => (d <= 1 ? 'Owe ' + n + ' tonight' : 'Owe ' + n + ' in ' + d + ' days'), depth: m => m.toFixed(1) + ' m',
     size: (s, unit) => s.toFixed(1) + ' ' + unit, unit: { weed: 'cm', sora: 'cm', urchin: 'cm', abalone: 'cm', octopus: 'kg' },
     ripe: 'Ripe', young: r => 'Young · ripe at ' + r, worth: v => 'worth ' + v, full: 'Net full', parents: 'parents',
     tip: {
@@ -317,9 +317,9 @@ const STRS = {
     sting: 'Stung!', clamp: 'It clamped down', escaped: 'It got away', got: 'Got it',
     blackout: 'You blacked out. Your buddy pulled you up. The catch from that dive is lost, and the day is over.',
     coop: 'The co-op, evening', haul: 'Today\'s catch', none: 'Nothing today.', total: 'Total', earned: 'Sold for', money: 'Money',
-    dues: (n, d) => 'Owed on Saturday: ' + n + ' · ' + d + (d === 1 ? ' day left' : ' days left'), buy: 'Buy', maxed: 'Best', cost: c => c,
+    dues: (n, d) => (d <= 0 ? 'Due tonight, when you sleep: ' + n : 'Owed on Saturday: ' + n + ' · ' + d + (d === 1 ? ' more day' : ' more days') + ' of diving'), sleepShort: 'Sleep (you cannot pay: the season ends)', gearKey: i => '[' + i + ']', buy: 'Buy', maxed: 'Best', cost: c => c,
     restock: 'Restock', restockHint: (n, c) => 'Release ' + n + ' young ones from the hatchery (' + c + ')', where: z => 'into the ' + z,
-    sleep: 'Sleep', night: 'Overnight on the reef', grown: 'Everything grew.', born: n => n + ' young were born to the parents you left.', ripeNow: n => n + ' are ripe for tomorrow.',
+    sleep: 'Sleep', night: 'Overnight on the reef', grown: 'Everything grew.', born: n => n + ' young ones appeared on the reef overnight.', ripeNow: n => n + ' are ripe for tomorrow.',
     reefHealth: 'Reef', ripeCount: n => n + ' ripe', youngCount: n => n + ' young',
     weekPaid: (w, n) => 'Week ' + w + ' paid: ' + n + '.', broke: 'You could not pay. The season is over.', won: 'You paid every week. The season is done.',
     seasonOver: 'Season over', stats: (w, m) => 'Weeks paid: ' + w + ' · Money left: ' + m, again: 'New season', menu: 'Title',
@@ -327,36 +327,36 @@ const STRS = {
     controls: 'Swim: arrows / WASD · Kick: Shift · Take: E · Next target: Tab · Drop: Q · Boat: 1–5 · Field guide: G · Ashore: R · Pause: Esc · Pad: A take, B drop, X next target, Y ashore, LB boat to the next zone, RB field guide, Start pause',
     credits: 'Textures: ambientCG (CC0). Fonts: Cormorant Garamond, Work Sans (OFL). Sound: synthesized.',
     howPages: [
-      ['One breath', 'You are a haenyeo, a Jeju diver, in the 1960s. You dive without air tanks: each dive is one breath. If it runs out under water you black out and lose that dive\'s catch.'],
+      ['One breath', 'You are a haenyeo, a Jeju diver, in the 1960s. You dive without air tanks: each dive is one breath. If it runs out under water you black out, lose that dive\'s catch, and the day is over.'],
       ['Weight', 'Going down is easy: below about 8 m you sink. Coming up is the hard part, and every catch in your net makes you heavier. Q drops the last one.'],
       ['Each catch has a knack', 'Cut seaweed by holding E. Pick shells. Take urchins when their spines open. Slip the hook under an abalone when its shell lifts. Wrestle an octopus by pressing the arrow it shows.'],
       ['The reef remembers', 'There is one reef for the whole season. Small ones are worth little; left alone, they grow, and ripe ones spawn at night. Take everything and the reef is empty by week three.'],
-      ['The boat and the field guide', 'At the surface, press 1 to 5 or click a zone in the strip at the top, and the boatman rows you there. Press G at any time for the field guide: where each catch lives, when it is ripe, and its knack.'],
+      ['The boat and the field guide', 'At the surface, press 1 to 5 or click a zone in the strip at the top, and the boatman rows you there. Press G for the field guide; each kind is written in once you have taken one.'],
       ['The very bottom', 'At the bottom of the deep wall and the trench there are things worth the risk: a very old abalone, the Dragon King\'s stone where divers leave an offering, and on some days an old jar rolled in by the swell. Some days a current runs down there too.'],
       ['Pay the week', 'Sell at the co-op each evening. Every Saturday the family owes money, more each week. Spend the rest on gear, or on young ones from the hatchery to restock the reef.']
     ],
-    pause: 'Paused', resume: 'Resume', quit: 'Save and quit', nextDay: 'Next day',
+    pause: 'Paused', resume: 'Resume', quit: 'Quit (today starts over)', nextDay: 'Next day',
     boat: 'Press 1–5 or click a zone: the boat takes you there', rowTo: z => 'Rowed out to the ' + z, ripeLeft: (n, k) => n + ' ripe ' + k + ' left in this zone', nextOne: 'Tab: next one',
     boatShort: 'Boat', rowHere: 'The boat is already here.',
     keys: { surface: '↓ / S dive  ·  1–5 boat  ·  G field guide  ·  R go ashore  ·  Esc pause', under: 'E take  ·  Tab next target  ·  Q drop last  ·  Shift kick hard  ·  G field guide' },
     sp: { elder: 'The old abalone', jar: 'A sunken jar', stone: 'The Dragon King\'s stone', current: 'The current' },
     gs: {
       where: 'Where', what: 'What', how: 'How',
-      elder: { where: 'The bottom of the deep wall, about 17 m. One each season.', what: 'Worth 180. While she lives, a young abalone is born on the deep wall every second night. Take her and that ends.', how: 'Press E when the shell lifts, 4 goes with the iron hook. Q puts her back.' },
-      stone: { where: 'The bottom of the trench, about 22 m. Always there.', what: 'Offer the last catch in your net: one young for every zone tonight, and two more dives tomorrow.', how: 'Press E with a catch in your net. Once a day.' },
-      jar: { where: 'Some days, at the bottom of the deep wall or the trench. In the first week, only the deep wall.', what: 'Worth 140. Heavy (3.2 kg): the climb will be slow.', how: 'Hold E for about 3 seconds with the iron hook to dig it out. Q drops it.' },
+      elder: { where: 'The bottom of the deep wall, about 17 m. One each season.', what: 'Worth 100. While she lives, a young abalone is born on the deep wall every second night, if there is room. Take her and that ends.', how: 'Press E when the shell lifts, 4 goes with the iron hook. Q puts her back.' },
+      stone: { where: 'The bottom of the trench, about 22 m. Always there.', what: 'Offer the last catch in your net: one young for every zone with room tonight, and two more dives tomorrow.', how: 'Press E with a catch in your net. Once a day.' },
+      jar: { where: 'Some days, at the bottom of the deep wall or the trench. In the first week, only the deep wall.', what: 'Worth 70. Heavy (3.2 kg): the climb will be slow. In the trench you need the rubber suit to get back up with it.', how: 'Hold E for about 3 seconds with the iron hook to dig it out. Q drops it.' },
       current: { where: 'Some days from the third day on, at the bottom of the trench.', what: 'It pushes you out to sea, away from the shore.', how: 'Swim up out of it, or across it. The reef strip shows a wave mark on those days.' }
     },
     ev: {
       jar: z => 'Word at the shore: last night\'s swell rolled an old jar to the bottom of the ' + z.toLowerCase() + '.', current: 'A current is running at the bottom of the trench today.', calm: 'The sea is calm today: two more dives.',
       elderSeen: 'A very old abalone sits at the bottom of the deep wall.', stoneSeen: 'A standing stone with a straw rope: the Dragon King\'s stone.', jarSeen: 'Something pale is half buried down there.',
-      elderInfo: v => 'Worth ' + v + '. While she lives, a young abalone is born on the deep wall every second night. Take her and that ends.', elderHint: n => 'E when the shell lifts · ' + n + ' goes', elderGot: 'You pried the old abalone loose. Q puts her back.',
+      elderInfo: v => 'Worth ' + v + '. While she lives, a young abalone is born on the deep wall every second night, if there is room. Take her and that ends.', elderHint: n => 'E when the shell lifts · ' + n + ' goes', elderGot: 'You pried the old abalone loose. Q puts her back.',
       jarInfo: (v, kg) => 'Worth ' + v + '. Heavy (' + kg + ' kg): the climb will be slow.', jarHint: 'Hold E to dig it out', jarGot: 'You have the jar. It is heavy: swim up now. Q drops it.',
-      stoneInfo: 'Offer the last catch in your net: one young for every zone tonight, and two more dives tomorrow.', stoneHint: 'E to offer', stoneEmpty: 'You need a catch in the net to offer.', stoneDone: 'You have already offered today.',
-      stoneOk: 'The Dragon King accepts. Young will come to every zone tonight; a calm sea and two more dives tomorrow.', inCurrent: 'The current has you! Swim out of it and up.', nightBless: 'The Dragon King sent a young one to every zone.'
+      stoneInfo: 'Offer the last catch in your net: one young for every zone with room tonight, and two more dives tomorrow.', stoneHint: 'E to offer', stoneEmpty: 'You need a catch in the net to offer.', stoneDone: 'You have already offered today.',
+      stoneOk: 'The Dragon King accepts. Young will come tonight to every zone with room; a calm sea and two more dives tomorrow.', inCurrent: 'The current has you! Swim out of it and up.', nightBless: 'The Dragon King sent young ones to the reef.'
     },
     guide: 'Field guide', guideSub: 'What lives on the reef, when it is ripe, and the knack of taking it.', guideFound: (n, m) => 'Found ' + n + ' of ' + m, guideNew: k => 'New in the field guide: ' + k, unknown: '? ? ?', unknownBody: 'Not caught yet. Take one and it is written into the guide.',
-    g: { lives: 'Lives', size: 'Size', worth: 'Price', knack: 'Knack', record: 'My biggest', none: 'Not caught yet', caught: n => n + ' sold so far', depth: (a, b) => a + '–' + b + ' m',
+    g: { lives: 'Lives', size: 'Size', worth: 'Price', knack: 'Knack', record: 'Biggest sold', none: 'None sold yet', caught: n => n + ' sold so far', depth: (a, b) => a + '–' + b + ' m',
       sizeLine: (r, m, n) => 'Ripe at ' + r + ', up to ' + m + '. About ' + n + ' nights from newborn to ripe.', worthLine: (a, b) => 'Ripe ' + a + ' · full size ' + b },
     knackLong: {
       weed: 'Hold E until it is cut, about a second.', sora: 'Press E once; she picks it up in about half a second.',
@@ -375,8 +375,8 @@ const STRS = {
       suit: ['棉布潜水衣', '橡胶潜水服', '潜水服＋铅腰带'], fins: ['旧脚蹼', '橡胶脚蹼', '长脚蹼'],
       net: ['小网兜', '网兜', '大网兜'], hook: ['铁钩', '锻钩', '老手的撬钩']
     },
-    gearFx: { suit: s => '一口气 ' + s + ' 秒', fins: v => '游速 ' + v + ' 米/秒', net: n => '每潜最多 ' + n + ' 样', hook: k => '干活快 ' + Math.round((1 - k) * 100) + '%' },
-    breath: '气', net: '网兜', dives: '还能潜', week: w => '第 ' + w + ' 周', day: d => '第 ' + d + ' 天', owed: (n, d) => d + ' 天后要交 ' + n, depth: m => m.toFixed(1) + ' 米',
+    gearFx: { suit: s => '一口气 ' + s + ' 秒', fins: v => '游速 ' + v + ' 米/秒', net: n => '每潜最多 ' + n + ' 样', hook: k => (k >= 1 ? '普通' : '窍门快 ' + Math.round((1 - k) * 100) + '%') },
+    breath: '气', net: '网兜', dives: '还能潜', week: w => '第 ' + w + ' 周', day: d => '第 ' + d + ' 天', owed: (n, d) => (d <= 1 ? '今晚要交 ' + n : d + ' 天后要交 ' + n), depth: m => m.toFixed(1) + ' 米',
     size: (s, unit) => s.toFixed(1) + ' ' + unit, unit: { weed: '厘米', sora: '厘米', urchin: '厘米', abalone: '厘米', octopus: '公斤' },
     ripe: '成熟', young: r => '还小 · ' + r + ' 成熟', worth: v => '值 ' + v, full: '网兜满了', parents: '亲本',
     tip: {
@@ -388,9 +388,9 @@ const STRS = {
     sting: '被扎了！', clamp: '它吸紧了', escaped: '它跑了', got: '到手',
     blackout: '你晕过去了，同伴把你拖了上来。这一潜的收获丢了，今天也到此为止。',
     coop: '合作社 · 傍晚', haul: '今天的收获', none: '今天什么都没采到。', total: '合计', earned: '卖得', money: '手头',
-    dues: (n, d) => '周六要交 ' + n + ' · 还剩 ' + d + ' 天', buy: '买', maxed: '最好', cost: c => c,
+    dues: (n, d) => (d <= 0 ? '今晚睡觉时就要交 ' + n : '周六要交 ' + n + ' · 还能再潜 ' + d + ' 天'), sleepShort: '睡觉（钱不够，这一季会结束）', gearKey: i => '[' + i + ']', buy: '买', maxed: '最好', cost: c => c,
     restock: '补种', restockHint: (n, c) => '从育苗场放流 ' + n + ' 只幼苗（' + c + '）', where: z => '放到' + z,
-    sleep: '睡觉', night: '夜里的礁石', grown: '所有生物都长大了一点。', born: n => '你留下的亲本生了 ' + n + ' 只幼体。', ripeNow: n => '明天有 ' + n + ' 只成熟可采。',
+    sleep: '睡觉', night: '夜里的礁石', grown: '所有生物都长大了一点。', born: n => '夜里礁石上多了 ' + n + ' 只幼体。', ripeNow: n => '明天有 ' + n + ' 只成熟可采。',
     reefHealth: '礁石', ripeCount: n => n + ' 只成熟', youngCount: n => n + ' 只还小',
     weekPaid: (w, n) => '第 ' + w + ' 周交了 ' + n + '。', broke: '交不出钱，这一季结束了。', won: '每周都交上了，这一季圆满结束。',
     seasonOver: '这一季结束', stats: (w, m) => '交上的周数：' + w + ' · 剩下的钱：' + m, again: '再来一季', menu: '回标题',
@@ -398,36 +398,36 @@ const STRS = {
     controls: '游动：方向键 / WASD · 用力蹬：Shift · 采：E · 换目标：Tab · 丢：Q · 坐船：1～5 · 图鉴：G · 上岸：R · 暂停：Esc · 手柄：A 采、B 丢、X 换目标、Y 上岸、LB 坐船去下一区、RB 图鉴、Start 暂停',
     credits: '材质：ambientCG（CC0）。字体：Cormorant Garamond、Work Sans（OFL）。声音：程序合成。',
     howPages: [
-      ['一口气', '你是 1960 年代济州岛的海女。不背气瓶，一次下潜就是一口气。在水下把气用完会晕过去，这一潜的收获就丢了。'],
+      ['一口气', '你是 1960 年代济州岛的海女。不背气瓶，一次下潜就是一口气。在水下把气用完会晕过去，这一潜的收获就丢了，今天也到此为止。'],
       ['重量', '下潜容易：大约 8 米以下人会自己往下沉。难的是上来，网兜里每多一样东西就更重。按 Q 丢掉最后采的那样。'],
       ['每样收获有各自的窍门', '裙带菜按住 E 割；海螺直接捡；海胆要等刺张开再拿；鲍鱼要趁壳抬起的瞬间把钩子插进去；章鱼要按它提示的方向键跟它较劲。'],
       ['礁石记得你', '整季只有这一片礁石。小的不值钱，留着它会长大，成熟的夜里会繁殖。见什么拿什么，第三周礁石就空了。'],
-      ['坐船和图鉴', '在水面上按 1～5，或点屏幕上方礁石条里的区域，船夫会把你划过去。随时按 G 打开图鉴：每样收获住在哪、多大算成熟、怎么采。'],
+      ['坐船和图鉴', '在水面上按 1～5，或点屏幕上方礁石条里的区域，船夫会把你划过去。按 G 打开图鉴；每一样要采到过一次才会记进去。'],
       ['最底下', '深壁和深沟的最底下，有值得冒险的东西：一只很老的鲍鱼、海女们献供的龙王石，有些日子还有被浪卷下来的旧坛子。有些日子下面也有暗流。'],
       ['每周交钱', '每天傍晚在合作社卖货。每周六家里要交一笔钱，一周比一周多。剩下的钱可以买装备，也可以买育苗场的幼苗补种礁石。']
     ],
-    pause: '暂停', resume: '继续', quit: '保存并退出', nextDay: '下一天',
+    pause: '暂停', resume: '继续', quit: '退出（今天重来）', nextDay: '下一天',
     boat: '按 1～5 或点一个区域，坐船过去', rowTo: z => '划到了' + z, ripeLeft: (n, k) => '这一区还剩 ' + n + ' 只成熟的' + k, nextOne: 'Tab 换一个',
     boatShort: '坐船', rowHere: '船已经在这儿了。',
     keys: { surface: '↓ / S 下潜  ·  1～5 坐船  ·  G 图鉴  ·  R 上岸  ·  Esc 暂停', under: 'E 采  ·  Tab 换目标  ·  Q 丢掉最后一样  ·  Shift 用力蹬  ·  G 图鉴' },
     sp: { elder: '老鲍鱼', jar: '沉在海底的坛子', stone: '龙王石', current: '暗流' },
     gs: {
       where: '在哪', what: '作用', how: '怎么做',
-      elder: { where: '深壁最底下，大约 17 米。每季只有一只。', what: '值 180。只要它活着，深壁每两晚多生一只幼鲍。拿走就没有了。', how: '壳抬起时按 E，铁钩要撬 4 下。按 Q 可以放回去。' },
-      stone: { where: '深沟最底下，大约 22 米。一直都在。', what: '把网兜里最后一样献给龙王：今晚每个区域多一只幼体，明天多潜两次。', how: '网兜里有收获时按 E。每天一次。' },
-      jar: { where: '有些日子出现在深壁或深沟最底下。第一周只在深壁。', what: '值 140。很重（3.2 公斤），上浮会很慢。', how: '按住 E 挖，铁钩大约 3 秒。按 Q 可以丢掉。' },
+      elder: { where: '深壁最底下，大约 17 米。每季只有一只。', what: '值 100。只要它活着，深壁有空位时每两晚多生一只幼鲍。拿走就没有了。', how: '壳抬起时按 E，铁钩要撬 4 下。按 Q 可以放回去。' },
+      stone: { where: '深沟最底下，大约 22 米。一直都在。', what: '把网兜里最后一样献给龙王：今晚每个还有空位的区域多一只幼体，明天多潜两次。', how: '网兜里有收获时按 E。每天一次。' },
+      jar: { where: '有些日子出现在深壁或深沟最底下。第一周只在深壁。', what: '值 70。很重（3.2 公斤），上浮会很慢。在深沟里要穿橡胶潜水服才带得上来。', how: '按住 E 挖，铁钩大约 3 秒。按 Q 可以丢掉。' },
       current: { where: '第三天起，有些日子出现在深沟底下。', what: '把人往外海推，离岸越来越远。', how: '往上游出去，或者横着穿过去。有暗流的日子，礁石条上有波浪标记。' }
     },
     ev: {
       jar: z => '岸上有人说：昨夜的浪把一只旧坛子卷到了' + z + '最底下。', current: '今天深沟底下有暗流。', calm: '今天风平浪静，可以多潜两次。',
       elderSeen: '深壁最底下的岩缝里，有一只很老的鲍鱼。', stoneSeen: '一块系着草绳的立石：龙王石。', jarSeen: '下面有个发白的东西，半埋在沙里。',
-      elderInfo: v => '值 ' + v + '。只要它活着，深壁每两晚多生一只幼鲍。拿走就没有了。', elderHint: n => '壳抬起时按 E · 要撬 ' + n + ' 下', elderGot: '老鲍鱼撬下来了。按 Q 可以把它放回去。',
+      elderInfo: v => '值 ' + v + '。只要它活着，深壁有空位时每两晚多生一只幼鲍。拿走就没有了。', elderHint: n => '壳抬起时按 E · 要撬 ' + n + ' 下', elderGot: '老鲍鱼撬下来了。按 Q 可以把它放回去。',
       jarInfo: (v, kg) => '值 ' + v + '。很重（' + kg + ' 公斤），上浮会很慢。', jarHint: '按住 E 挖出来', jarGot: '坛子到手了。它很重，现在就往上游。按 Q 可以丢掉。',
-      stoneInfo: '把网兜里最后一样献给龙王：今晚每个区域多一只幼体，明天多潜两次。', stoneHint: '按 E 献上', stoneEmpty: '网兜里得有收获才能献。', stoneDone: '今天已经献过了。',
-      stoneOk: '龙王收下了。今晚每个区域都会添幼体；明天风平浪静，多潜两次。', inCurrent: '被暗流带走了！横着游出去，再往上。', nightBless: '龙王给每个区域都送来了一只幼体。'
+      stoneInfo: '把网兜里最后一样献给龙王：今晚每个还有空位的区域多一只幼体，明天多潜两次。', stoneHint: '按 E 献上', stoneEmpty: '网兜里得有收获才能献。', stoneDone: '今天已经献过了。',
+      stoneOk: '龙王收下了。今晚有空位的区域都会添幼体；明天风平浪静，多潜两次。', inCurrent: '被暗流带走了！横着游出去，再往上。', nightBless: '龙王给礁石送来了幼体。'
     },
     guide: '图鉴', guideSub: '礁石上住着什么、多大算成熟、怎么采。', guideFound: (n, m) => '已发现 ' + n + ' / ' + m, guideNew: k => '图鉴新增：' + k, unknown: '？？？', unknownBody: '还没采到过。采到一只，就会记进图鉴。',
-    g: { lives: '住在', size: '大小', worth: '价钱', knack: '窍门', record: '我采过最大的', none: '还没采到过', caught: n => '累计卖出 ' + n + ' 只', depth: (a, b) => a + '～' + b + ' 米',
+    g: { lives: '住在', size: '大小', worth: '价钱', knack: '窍门', record: '卖出过最大的', none: '还没卖出过', caught: n => '累计卖出 ' + n + ' 只', depth: (a, b) => a + '～' + b + ' 米',
       sizeLine: (r, m, n) => r + ' 成熟，最大 ' + m + '。新生的大约 ' + n + ' 晚长成。', worthLine: (a, b) => '成熟 值 ' + a + ' · 最大 值 ' + b },
     knackLong: {
       weed: '按住 E 割，大约一秒割下来。', sora: '按一下 E，半秒左右就捡起来。',
@@ -900,6 +900,12 @@ const Game = (() => {
       for (let i = 1; i < zs.length; i++) if (zs[i].x - zs[i - 1].x < 0.9) zs[i].x = Math.min(Z.width, zs[i - 1].x + 0.9);
       for (let i = zs.length - 2; i >= 0; i--) if (zs[i + 1].x - zs[i].x < 0.9) zs[i].x = Math.max(0, zs[i + 1].x - 0.9); });
   }
+  /* Continue: a day that was already sold resumes at the co-op that evening, not at the morning again. */
+  function resume(r) {
+    G.run = r; if (!r.stats) r.stats = {};
+    if (r.evening) { for (const c of r.reef.items) place(c); G.ledger = { haul: [], sold: 0, before: r.money, blackout: false, resumed: true }; G.day = null; G.modal = null; G.toast = null; G.screen = 'coop'; }
+    else startDay();
+  }
   function startDay() {
     const run = G.run; spread(run.reef.items); for (const c of run.reef.items) place(c);
     Save.persist(run);
@@ -998,7 +1004,7 @@ const Game = (() => {
       const fl = V.floorAt(d.x) - 0.45; if (d.y > fl) { d.y = fl; d.vy = Math.min(0, d.vy); }
       d.x = Math.max(-0.2, Math.min(R.REEF_W + 3, d.x));
       const moving = Math.hypot(inp.ax, inp.ay) > 0.1;
-      if (!day.skill) d.breath -= dt * (inp.sprint && moving ? 1.8 : 1);
+      if (!day.skill) d.breath -= dt * (inp.sprint && moving ? 1.3 : 1);
       d.ang += ((moving ? Math.atan2(d.vy, Math.abs(d.vx) + 0.001) * 0.8 : 0) * (d.facing) - d.ang) * Math.min(1, dt * 5);
       if (Math.random() < dt * (inp.sprint ? 6 : 2)) { day.bubbles.push({ x: d.x + d.facing * 0.7, y: d.y - 0.2, v: 0.8 + Math.random() * 0.6, r: 2 + Math.random() * 3 }); if (Math.random() < 0.3) A.play('bubble'); }
       A.setDepth(d.y); A.setBreath(Math.max(0, d.breath / B));
@@ -1076,7 +1082,6 @@ const Game = (() => {
   }
   function surface() {
     const d = G.day.d; d.under = false; d.y = 0; d.vy = 0; G.day.skill = null; G.day.curWarned = false; A.play('whistle'); A.setBreath(null);
-    if (d.carry.length && Math.abs(d.x - G.day.float.x) > 2.5 && !seen('float')) { see('float'); toast(L().tip.float); }
   }
   function deliver() {
     const d = G.day.d; if (!d.carry.length) return;
@@ -1102,12 +1107,13 @@ const Game = (() => {
     const before = G.run.money, sold = R.sell(G.run, day.haul);
     G.ledger = { haul: day.haul, sold, before, blackout: day.blackout };
     for (const c of day.haul) { if (c.sp) { if (c.sp === 'elder') G.run.reef.elder = false; continue; } const rec = Save.data.stats.records, cnt = Save.data.stats.caught || (Save.data.stats.caught = {}); cnt[c.kind] = (cnt[c.kind] | 0) + 1; if (!rec[c.kind] || c.size > rec[c.kind]) rec[c.kind] = Math.round(c.size * 10) / 10; G.run.stats.taken++; if (!R.ripe(c)) G.run.stats.young++; }
+    G.run.evening = true; Save.persist(G.run);
     G.screen = 'coop'; G.toast = null; A.setBreath(null); A.setDepth(0); if (sold > 0) A.play('coin');
   }
   function sleep() {
     const run = G.run, before = run.reef.items.length, ids = new Set(run.reef.items.map(c => c.id));
     const due = R.DUES[run.week], week = run.week + 1;
-    const blessed = !!run.reef.blessed, res = R.endDay(run);
+    run.evening = false; const blessed = !!run.reef.blessed, res = R.endDay(run);
     const born = run.reef.items.filter(c => !ids.has(c.id)).length, ripeN = run.reef.items.filter(R.ripe).length;
     G.night = { born, ripe: ripeN, total: run.reef.items.length, res, due, week, before, blessed };
     if (res === 'broke' || res === 'won') {
@@ -1149,7 +1155,7 @@ const Game = (() => {
       const need = 0.72 - 0.22 * (1 - s.k) / 0.45;
       if (urchinOpen(s) > need) take(s.c); else { G.day.d.breath -= 4; A.play('sting'); toast(L().sting, C.red); s.pause = 0.6; }
     } else if (s.kind === 'abalone') {
-      if (abaloneLift(s) > 0.55) { s.stage++; A.play('scrape'); if (s.stage >= s.need) take(s.c); }
+      if (abaloneLift(s) > 0.55) { s.stage++; A.play('scrape'); if (s.stage >= s.need) take(s.c); else s.t = (1.3 + 0.7 * s.f) * 0.5; }
       else { G.day.d.breath -= 2.5; A.play('clamp'); toast(L().clamp); s.pause = 1.1; s.t = 0; }
     }
   }
@@ -1228,7 +1234,7 @@ const Game = (() => {
     const bx = 70, by = 72, pulse = f < 0.3 && d.under ? 1 + 0.06 * Math.sin(G.t * 12) : 1;
     V.panel(16, 16, 330, 112, 0.55);
     c.lineWidth = 9; c.strokeStyle = 'rgba(255,255,255,0.12)'; c.beginPath(); c.arc(bx, by, 36 * pulse, 0, 7); c.stroke();
-    c.strokeStyle = f < 0.3 ? C.red : f < 0.55 ? C.coralY : '#9fd3c6'; c.beginPath(); c.arc(bx, by, 36 * pulse, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); c.stroke();
+    c.strokeStyle = (d.under && lowBreath(d)) || f < 0.2 ? C.red : f < 0.55 ? C.coralY : '#9fd3c6'; c.beginPath(); c.arc(bx, by, 36 * pulse, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); c.stroke();
     V.text(Math.ceil(Math.max(0, d.breath)) + '', bx, by - 4, 24, C.cotton, 'center', V.F.ui, '600'); V.text(l.breath, bx, by + 17, 11, C.muted, 'center');
     /* net: one knot per slot */
     V.text(l.net, 126, 40, 12, C.muted); const cap = R.capOf(run);
@@ -1276,12 +1282,14 @@ const Game = (() => {
     const l = L(), day = G.day; if (day.ride || day.fade > 0) return; const s = day.d.under ? l.keys.under : l.keys.surface, w = V.width(s, 13) + 36;
     V.panel(W / 2 - w / 2, H - 42, w, 30, 0.5); V.text(s, W / 2, H - 27, 13, '#d5dedb', 'center');
   }
+  /* time to swim up from here with this net, plus a margin */
+  function lowBreath(d) { const up = R.speedOf(G.run) * 1.15 * Math.max(0.35, 1 - 0.09 * carryKg(d)); return d.breath < d.y / up * 1.25 + 3 || d.breath / R.breathOf(G.run) < 0.2; }
   function tips() {
     const l = L(), d = G.day.d; let t = null;
     if (G.toast) return;
     if (!d.under && !seen('dive')) t = l.tip.dive;
     else if (d.under && !seen('move') && G.day.divesLeft === G.day.divesMax - 1 && d.y < 3) t = l.tip.move;
-    else if (d.under && d.breath / R.breathOf(G.run) < 0.3) t = l.tip.low;
+    else if (d.under && lowBreath(d)) t = l.tip.low;
     else if (!d.under && G.day.divesLeft <= 0) t = l.tip.ashore;
     else if (!d.under && seen('dive') && !seen('boat')) t = l.tip.boat;
     if (G.day.ride) return;
@@ -1297,14 +1305,14 @@ const Game = (() => {
     guideButton(8);
     V.text(l.haul, 100, 136, 15, '#6a5a48');
     const groups = {}; for (const it of lg.haul) { if (it.sp) continue; const g = groups[it.kind] || (groups[it.kind] = { n: 0, young: 0, v: 0 }); g.n++; if (!R.ripe(it)) g.young++; g.v += R.priceOf(it.kind, it.size); }
-    let y = 172; if (!lg.haul.length) V.text(lg.blackout ? l.blackout.split(/[.。]/)[0] : l.none, 100, y, 16, C.paperInk);
+    let y = 172; if (!lg.haul.length && !lg.resumed) V.text(lg.blackout ? l.blackout.split(/[.。]/)[0] : l.none, 100, y, 16, C.paperInk);
     for (const k of R.KIND_IDS) { const g = groups[k]; if (!g) continue; c.save(); c.translate(118, y + 2); c.scale(0.55, 0.55); V.drawAt({ kind: k, size: R.KINDS[k].ripe + 1, wx: 0, d: 0, id: 1 }, 0, 0); c.restore();
       V.text(l.kinds[k] + ' × ' + g.n + (g.young ? '  (' + l.young('').split('·')[0].trim() + ' ' + g.young + ')' : ''), 150, y, 17, C.paperInk); V.text(fmt(g.v), 600, y, 17, C.paperInk, 'right', V.F.ui, '600'); y += 32; }
     for (const it of lg.haul) { if (!it.sp) continue; c.fillStyle = '#b8862e'; c.beginPath(); c.moveTo(118, y - 9); c.lineTo(127, y); c.lineTo(118, y + 9); c.lineTo(109, y); c.closePath(); c.fill(); V.text(l.sp[it.sp], 150, y, 17, C.paperInk); V.text(fmt(R.valueOf(it)), 600, y, 17, C.paperInk, 'right', V.F.ui, '600'); y += 32; }
     y = Math.max(y + 8, 340); c.strokeStyle = 'rgba(42,34,25,0.5)'; c.beginPath(); c.moveTo(100, y - 14); c.lineTo(600, y - 14); c.stroke();
     V.text(l.earned, 100, y + 4, 17, C.paperInk); V.text(fmt(lg.sold), 600, y + 4, 19, C.paperInk, 'right', V.F.ui, '700');
     V.text(l.money, 100, y + 36, 17, C.paperInk); V.text(fmt(run.money), 600, y + 36, 19, C.paperInk, 'right', V.F.ui, '700');
-    const due = R.DUES[run.week], short = run.money < due; V.text(l.dues(fmt(due), daysLeft()), 100, y + 72, 16, short ? '#a8392c' : '#3f6a46');
+    const due = R.DUES[run.week], short = run.money < due; V.text(l.dues(fmt(due), daysLeft() - 1), 100, y + 72, 16, short ? '#a8392c' : '#3f6a46');
     /* reef by zone, in ink */
     V.text(l.reefHealth, 100, y + 112, 14, '#6a5a48');
     R.ZONES.forEach((z, i) => { const items = run.reef.items.filter(cc => cc.zone === i), rp = items.filter(R.ripe).length, zx = 100 + i * 100;
@@ -1316,10 +1324,10 @@ const Game = (() => {
     for (const g of ['suit', 'fins', 'net', 'hook']) {
       const lv = run.gear[g], Lv = R.GEAR[g].levels, nx = Lv[lv + 1];
       V.text(l.gear[g] + ': ' + l.gearLv[g][lv], 690, gy, 16, C.paperInk, 'left', V.F.ui, '600');
-      const fx = g === 'suit' ? l.gearFx.suit(Lv[lv].breath) : g === 'fins' ? l.gearFx.fins(Lv[lv].speed) : g === 'net' ? l.gearFx.net(Lv[lv].cap) : l.gearFx.hook(Lv[lv].skill);
+      const fx = g === 'suit' ? l.gearFx.suit(Lv[lv].breath) : g === 'fins' ? l.gearFx.fins((Lv[lv].speed * 1.15).toFixed(1)) : g === 'net' ? l.gearFx.net(Lv[lv].cap) : l.gearFx.hook(Lv[lv].skill);
       V.text(fx, 690, gy + 22, 13, '#6a5a48');
       if (nx) { const can = R.canBuy(run, g), hot = hit(1040, gy - 14, 150, 40, () => { if (R.buy(run, g)) { A.play('coin'); Save.persist(run); } });
-        V.inkButton(1040, gy - 14, 150, 40, l.buy + ' ' + fmt(nx.cost), hot && can, !can); V.text('→ ' + l.gearLv[g][lv + 1], 1040, gy + 36, 11, '#6a5a48'); }
+        V.inkButton(1040, gy - 14, 150, 40, l.buy + ' ' + fmt(nx.cost) + '  ' + l.gearKey(['suit', 'fins', 'net', 'hook'].indexOf(g) + 1), hot && can, !can); V.text('→ ' + l.gearLv[g][lv + 1], 1040, gy + 36, 11, '#6a5a48'); }
       else V.text(l.maxed, 1115, gy + 4, 14, '#6a5a48', 'center');
       gy += 74;
     }
@@ -1331,7 +1339,7 @@ const Game = (() => {
       V.inkButton(bx, gy, 98, 54, '', hot && can, !can); c.save(); c.translate(bx + 22, gy + 30); c.scale(0.38, 0.38); V.drawAt({ kind: k, size: R.KINDS[k].ripe, wx: 0, d: 0, id: 1 }, 0, 0); c.restore();
       V.text(l.kinds[k], bx + 66, gy + 27, 11, can ? C.paperInk : 'rgba(42,34,25,0.55)', 'center', V.F.ui, '600'); bx += 104;
     }
-    const sh = hit(690, 600, 500, 50, sleep); V.button(690, 600, 500, 50, l.sleep, sh, true);
+    const lastEve = daysLeft() === 1 && run.money < R.DUES[run.week], sh = hit(690, 600, 500, 50, sleep); V.button(690, 600, 500, 50, lastEve ? l.sleepShort : l.sleep, sh, true);
     if (G.toast) { const s = G.toast; V.panel(W / 2 - 300, H - 44, 600, 34, 0.85); V.text(s.s, W / 2, H - 27, 15, s.col, 'center'); }
   }
   /* restock where that kind lives and is scarcest among the zones she can reach */
@@ -1367,7 +1375,7 @@ const Game = (() => {
     const grad = c.createLinearGradient(0, 0, 0, H); grad.addColorStop(0, 'rgba(10,14,18,0.55)'); grad.addColorStop(0.5, 'rgba(10,14,18,0.05)'); grad.addColorStop(1, 'rgba(10,14,18,0.6)'); c.fillStyle = grad; c.fillRect(0, 0, W, H);
     V.text(l.title, W / 2, 170, Save.data.lang === 'zh' ? 86 : 96, C.cotton, 'center', V.F.title, '700');
     if (Save.data.lang === 'zh') V.text('SUMBI', W / 2, 238, 22, C.tewak, 'center', V.F.title, '600');
-    const has = !!Save.data.run, items = []; if (has) items.push([l.cont, () => { const r = Save.loadRun(); if (r) { G.run = r; startDay(); } else { Save.persist(null); } }]);
+    const has = !!Save.data.run, items = []; if (has) items.push([l.cont, () => { const r = Save.loadRun(); if (r) resume(r); else Save.persist(null); }]);
     items.push([l.newSeason, () => newSeason()], [l.guide, openGuide], [l.how, () => { G.modal = 'how'; G.howPage = 0; }], [l.settings, () => { G.modal = 'settings'; }]);
     items.forEach(([t, fn], i) => { const y = 330 + i * 62, hot = hit(W / 2 - 150, y, 300, 48, fn); V.button(W / 2 - 150, y, 300, 48, t, hot, i === 0); });
     V.text(l.version, W - 20, H - 20, 12, C.muted, 'right');
@@ -1475,8 +1483,9 @@ const Game = (() => {
       return false;
     }
     if (G.screen === 'coop' && key === 'Enter') sleep();
+    else if (G.screen === 'coop' && /^[1-4]$/.test(key)) { const g = ['suit', 'fins', 'net', 'hook'][+key - 1]; if (R.buy(G.run, g)) { A.play('coin'); Save.persist(G.run); } }
     else if (G.screen === 'night' && key === 'Enter') { if (G.night.res === 'broke' || G.night.res === 'won') G.screen = 'over'; else startDay(); }
-    else if (G.screen === 'title' && key === 'Enter') { if (Save.data.run) { const r = Save.loadRun(); if (r) { G.run = r; startDay(); return; } } newSeason(); }
+    else if (G.screen === 'title' && key === 'Enter') { if (Save.data.run) { const r = Save.loadRun(); if (r) { resume(r); return; } } newSeason(); }
     else return false;
   }
   function boot() {
