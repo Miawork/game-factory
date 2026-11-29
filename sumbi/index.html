@@ -38,7 +38,7 @@ const Platform = (() => {
   /* Gamepad stick for real-time movement: returns {x, y, a, b, sprint} or null. */
   P.padAxes = () => { const pads = navigator.getGamepads ? navigator.getGamepads() : []; const p = pads && pads[0]; if (!p) return null;
     const dz = v => Math.abs(v) < 0.2 ? 0 : v; return { x: dz(p.axes[0] || 0), y: dz(p.axes[1] || 0), sprint: !!(p.buttons[7] && p.buttons[7].pressed) }; };
-  P.onWheel = fn => canvas.addEventListener('wheel', e => { fn(Math.sign(e.deltaY)); e.preventDefault(); }, { passive: false });
+  P.onWheel = fn => canvas.addEventListener('wheel', e => { fn(Math.sign(e.deltaY), e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY); e.preventDefault(); }, { passive: false });
   /* Gamepad: polled each frame, edges only. */
   const padPrev = {};
   P.pollPad = fn => {
@@ -339,7 +339,14 @@ const STRS = {
     boat: 'Press 1–5 or click a zone: the boat takes you there', rowTo: z => 'Rowed out to the ' + z, ripeLeft: (n, k) => n + ' ripe ' + k + ' left in this zone', nextOne: 'Tab: next one',
     boatShort: 'Boat', rowHere: 'The boat is already here.',
     keys: { surface: '↓ / S dive  ·  1–5 boat  ·  G field guide  ·  R go ashore  ·  Esc pause', under: 'E take  ·  Tab next target  ·  Q drop last  ·  Shift kick hard  ·  G field guide' },
-    sp: { elder: 'The old abalone', jar: 'A sunken jar', stone: 'The Dragon King\'s stone' },
+    sp: { elder: 'The old abalone', jar: 'A sunken jar', stone: 'The Dragon King\'s stone', current: 'The current' },
+    gs: {
+      where: 'Where', what: 'What', how: 'How',
+      elder: { where: 'The bottom of the deep wall, about 17 m. One each season.', what: 'Worth 180. While she lives, a young abalone is born on the deep wall every second night. Take her and that ends.', how: 'Press E when the shell lifts, 4 goes with the iron hook. Q puts her back.' },
+      stone: { where: 'The bottom of the trench, about 22 m. Always there.', what: 'Offer the last catch in your net: one young for every zone tonight, and two more dives tomorrow.', how: 'Press E with a catch in your net. Once a day.' },
+      jar: { where: 'Some days, at the bottom of the deep wall or the trench. In the first week, only the deep wall.', what: 'Worth 140. Heavy (3.2 kg): the climb will be slow.', how: 'Hold E for about 3 seconds with the iron hook to dig it out. Q drops it.' },
+      current: { where: 'Some days from the third day on, at the bottom of the trench.', what: 'It pushes you out to sea, away from the shore.', how: 'Swim up out of it, or across it. The reef strip shows a wave mark on those days.' }
+    },
     ev: {
       jar: z => 'Word at the shore: last night\'s swell rolled an old jar to the bottom of the ' + z.toLowerCase() + '.', current: 'A current is running at the bottom of the trench today.', calm: 'The sea is calm today: two more dives.',
       elderSeen: 'A very old abalone sits at the bottom of the deep wall.', stoneSeen: 'A standing stone with a straw rope: the Dragon King\'s stone.', jarSeen: 'Something pale is half buried down there.',
@@ -403,7 +410,14 @@ const STRS = {
     boat: '按 1～5 或点一个区域，坐船过去', rowTo: z => '划到了' + z, ripeLeft: (n, k) => '这一区还剩 ' + n + ' 只成熟的' + k, nextOne: 'Tab 换一个',
     boatShort: '坐船', rowHere: '船已经在这儿了。',
     keys: { surface: '↓ / S 下潜  ·  1～5 坐船  ·  G 图鉴  ·  R 上岸  ·  Esc 暂停', under: 'E 采  ·  Tab 换目标  ·  Q 丢掉最后一样  ·  Shift 用力蹬  ·  G 图鉴' },
-    sp: { elder: '老鲍鱼', jar: '沉在海底的坛子', stone: '龙王石' },
+    sp: { elder: '老鲍鱼', jar: '沉在海底的坛子', stone: '龙王石', current: '暗流' },
+    gs: {
+      where: '在哪', what: '作用', how: '怎么做',
+      elder: { where: '深壁最底下，大约 17 米。每季只有一只。', what: '值 180。只要它活着，深壁每两晚多生一只幼鲍。拿走就没有了。', how: '壳抬起时按 E，铁钩要撬 4 下。按 Q 可以放回去。' },
+      stone: { where: '深沟最底下，大约 22 米。一直都在。', what: '把网兜里最后一样献给龙王：今晚每个区域多一只幼体，明天多潜两次。', how: '网兜里有收获时按 E。每天一次。' },
+      jar: { where: '有些日子出现在深壁或深沟最底下。第一周只在深壁。', what: '值 140。很重（3.2 公斤），上浮会很慢。', how: '按住 E 挖，铁钩大约 3 秒。按 Q 可以丢掉。' },
+      current: { where: '第三天起，有些日子出现在深沟底下。', what: '把人往外海推，离岸越来越远。', how: '往上游出去，或者横着穿过去。有暗流的日子，礁石条上有波浪标记。' }
+    },
     ev: {
       jar: z => '岸上有人说：昨夜的浪把一只旧坛子卷到了' + z + '最底下。', current: '今天深沟底下有暗流。', calm: '今天风平浪静，可以多潜两次。',
       elderSeen: '深壁最底下的岩缝里，有一只很老的鲍鱼。', stoneSeen: '一块系着草绳的立石：龙王石。', jarSeen: '下面有个发白的东西，半埋在沙里。',
@@ -857,7 +871,7 @@ const View = (() => {
     ctx.save(); hull(); ctx.clip(); ctx.fillStyle = 'rgba(47,140,138,0.5)'; ctx.fillRect(-72, 2, 160, 12); ctx.restore();
     ctx.restore();
   }
-  return { C, F, PX, cam, sx, sy, floorAt, setDiver, boat, stone, jar, loadTex, pattern, text, width, wrap, rr, panel, paper, button, inkButton, world, creature, drawAt, diver, tewak, set ctx(v) { ctx = v; }, get ctx() { return ctx; } };
+  return { C, F, PX, cam, sx, sy, floorAt, setDiver, boat, stone, jar, glow: glowSprite, loadTex, pattern, text, width, wrap, rr, panel, paper, button, inkButton, world, creature, drawAt, diver, tewak, set ctx(v) { ctx = v; }, get ctx() { return ctx; } };
 })();
 
 /* Game: screens, the real-time dive, the evening at the co-op, the night on the reef. */
@@ -975,7 +989,7 @@ const Game = (() => {
       if (!day.skill) { d.vx += inp.ax * thrust * dt; d.vy += inp.ay * thrust * dt; if (Math.abs(inp.ax) > 0.1) d.facing = Math.sign(inp.ax); }
       const buoy = d.y < 7 ? -0.45 * (1 - d.y / 7) : d.y > 8 ? 0.32 * Math.min(1, (d.y - 8) / 6) : 0;
       d.vy += (buoy + 0.16 * kg) * dt;
-      if (day.cur && d.y > day.cur.d0 && d.x > day.cur.x0 && d.x < day.cur.x1) { d.vx += 1.5 * dt; if (!day.curWarned) { day.curWarned = true; toast(L().ev.inCurrent, C.red, 2.6); } }
+      if (day.cur && d.y > day.cur.d0 && d.x > day.cur.x0 && d.x < day.cur.x1) { d.vx += 1.5 * dt; if (!day.curWarned) { day.curWarned = true; see('sp_current'); toast(L().ev.inCurrent, C.red, 2.6); } }
       for (const o of day.sp) if (!o.gone && !seen('sp_' + o.sp) && Math.hypot(o.wx - d.x, o.d - d.y) < 6) { see('sp_' + o.sp); toast(L().ev[o.sp + 'Seen'], C.hi, 3.5); }
       const drag = Math.exp(-2.1 * dt); d.vx *= drag; d.vy *= drag;
       const vmax = sp * (inp.sprint ? 1.65 : 1.15), v = Math.hypot(d.vx, d.vy); if (v > vmax) { d.vx *= vmax / v; d.vy *= vmax / v; }
@@ -1025,7 +1039,13 @@ const Game = (() => {
     A.setBreath(null); A.setDepth(0);
     if (u >= 1) { day.ride = null; boat.v = 0; d.x = r.dest; d.facing = 1; day.float.x = r.dest - 1.2; A.play('splash'); toast(L().rowTo(L().zones[r.zone])); }
   }
-  function openGuide() { G.guideBack = G.modal === 'pause' ? 'pause' : null; G.modal = 'guide'; if (Save.data.stats.unseen) { Save.data.stats.unseen = false; Save.persist(); } }
+  function openGuide() { G.guideBack = G.modal === 'pause' ? 'pause' : null; G.modal = 'guide'; G.guideScroll = 0; G.drag = null; if (Save.data.stats.unseen) { Save.data.stats.unseen = false; Save.persist(); } }
+  /* The guide is a grid with a fixed number of cards in each row; it scrolls up and down (wheel, drag, the bar, arrow keys). */
+  const GUIDE = R.KIND_IDS.map(k => ({ id: k, kind: k })).concat(['elder', 'stone', 'jar', 'current'].map(id => ({ id })));
+  const knownEntry = e => (e.kind ? known(e.kind) : seen('sp_' + e.id));
+  function guideView() { const cols = 3, x = 84, y = 124, w = 1096, h = 546, gap = 16, cw = (w - gap * (cols - 1)) / cols, ch = 322, rows = Math.ceil(GUIDE.length / cols), total = rows * ch + (rows - 1) * gap; return { cols, x, y, w, h, gap, cw, ch, total, max: Math.max(0, total - h), bx: 1194 }; }
+  function scrollGuide(dy) { const GV = guideView(); G.guideScroll = Math.max(0, Math.min(GV.max, (G.guideScroll || 0) + dy)); }
+  function barScroll(py) { const GV = guideView(), th = Math.max(40, GV.h * GV.h / GV.total); G.guideScroll = Math.max(0, Math.min(GV.max, (py - GV.y - th / 2) / (GV.h - th) * GV.max)); }
   /* a kind is in the guide once she has taken one (older saves: once one was sold) */
   function known(k) { const st = Save.data.stats; if (!st.found) st.found = {}; return !!(st.found[k] || (st.records && st.records[k] > 0) || (st.caught && st.caught[k] > 0)); }
   /* the guide button, top right: a little book, with a dot when something new was written in. Returns its left edge. */
@@ -1375,33 +1395,41 @@ const Game = (() => {
       [[l.resume, () => { G.modal = null; }], [l.guide, openGuide], [l.how, () => { G.modal = 'how'; G.howPage = 0; }], [l.settings, () => { G.modal = 'settings'; }], [l.quit, () => { G.modal = null; G.screen = 'title'; A.setDepth(0); A.setBreath(null); }]]
         .forEach(([t, fn], i) => { const y = 228 + i * 68, hot = hit(W / 2 - 140, y, 280, 50, fn); V.button(W / 2 - 140, y, 280, 50, t, hot, i === 0); });
     } else if (G.modal === 'guide') {
-      const rec = Save.data.stats.records || {}, cnt = Save.data.stats.caught || {}, num = v => (v % 1 ? v.toFixed(1) : String(v));
-      V.panel(60, 34, 1160, 652, 0.97); V.text(l.guide, 96, 76, 32, C.cotton, 'left', V.F.title, '700');
-      V.text(l.guideFound(R.KIND_IDS.filter(known).length, R.KIND_IDS.length), 96 + V.width(l.guide, 32, V.F.title, '700') + 18, 80, 14, C.hi);
+      const rec = Save.data.stats.records || {}, cnt = Save.data.stats.caught || {}, num = v => (v % 1 ? v.toFixed(1) : String(v)), zh = Save.data.lang === 'zh', fs = zh ? 14 : 12.5;
+      const GV = guideView(), es = GUIDE; G.guideScroll = Math.max(0, Math.min(GV.max, G.guideScroll || 0));
+      V.panel(60, 34, 1160, 652, 0.97); V.text(l.guide, 96, 78, 32, C.cotton, 'left', V.F.title, '700');
+      V.text(l.guideFound(es.filter(knownEntry).length, es.length), 96 + V.width(l.guide, 32, V.F.title, '700') + 18, 82, 14, C.hi);
       const ch = hit(1090, 56, 106, 38, () => { G.modal = G.guideBack || null; }); V.button(1090, 56, 106, 38, l.close, ch, true); V.text('G / Esc', 1076, 76, 12, C.muted, 'right');
-      R.KIND_IDS.forEach((k, i) => {
-        const K = R.KINDS[k], x = 84 + i * 224, y = 132, w = 212, h = 536, u = l.unit[k];
+      c.save(); c.beginPath(); c.rect(GV.x, GV.y, GV.w, GV.h); c.clip();
+      es.forEach((e, i) => {
+        const x = GV.x + (i % GV.cols) * (GV.cw + GV.gap), y = GV.y + Math.floor(i / GV.cols) * (GV.ch + GV.gap) - G.guideScroll, w = GV.cw, h = GV.ch; if (y > GV.y + GV.h || y + h < GV.y) return;
+        const ok = knownEntry(e), k = e.kind, bx = x + 10, by = y + 10, bw = 132, bh = 122, cx = bx + bw / 2;
         c.fillStyle = 'rgba(236,231,220,0.06)'; V.rr(x, y, w, h, 10); c.fill(); c.strokeStyle = 'rgba(236,231,220,0.16)'; c.lineWidth = 1; c.stroke();
-        const g = c.createLinearGradient(0, y + 10, 0, y + 130); g.addColorStop(0, '#2a7f80'); g.addColorStop(1, '#0f3b47'); c.fillStyle = g; V.rr(x + 10, y + 10, w - 20, 120, 8); c.fill();
-        const fs = Save.data.lang === 'zh' ? 14 : 12.5;
-        if (!known(k)) {
-          c.save(); V.rr(x + 10, y + 10, w - 20, 120, 8); c.clip(); c.fillStyle = 'rgba(4,16,22,0.45)'; c.fillRect(x + 10, y + 10, w - 20, 120); c.drawImage(shape(k), x + w / 2 - 120, y - 22); c.restore();
-          V.text('?', x + w / 2, y + 72, 64, 'rgba(236,231,220,0.9)', 'center', V.F.title, '700');
-          V.text(l.unknown, x + 14, y + 153, 20, C.muted, 'left', V.F.ui, '600');
-          return;
-        }
-        const sc = k === 'weed' ? 0.95 : 1.35; c.save(); V.rr(x + 10, y + 10, w - 20, 120, 8); c.clip(); c.translate(x + w / 2, y + (k === 'weed' ? 112 : 88)); c.scale(sc, sc); V.drawAt({ kind: k, size: K.max * 0.95, wx: 0, d: 0, id: 1 }, 0, 0); c.restore();
-        V.text(l.kinds[k], x + 14, y + 153, 20, C.cotton, 'left', V.F.ui, '600');
-        let ty = y + 180; const row = (label, body, col) => { V.text(label, x + 14, ty, 11, C.muted); ty += 17; for (const ln of V.wrap(body, fs, w - 34)) { V.text(ln, x + 14, ty, fs, col || C.cotton); ty += fs + 5; } ty += 7; };
-        const zs = K.zone, d0 = R.ZONES[zs[0]].d0, d1 = R.ZONES[zs[zs.length - 1]].d1;
-        row(l.g.lives, zs.map(z => l.zones[z]).join(Save.data.lang === 'zh' ? '、' : ', ') + ' · ' + l.g.depth(d0, d1));
-        row(l.g.size, l.g.sizeLine(num(K.ripe) + ' ' + u, num(K.max) + ' ' + u, Math.ceil((K.ripe - K.start) / K.grow)));
-        row(l.g.worth, l.g.worthLine(R.priceOf(k, K.ripe).toFixed(0), R.priceOf(k, K.max).toFixed(0)), C.hi);
-        row(l.g.knack, l.knackLong[k]);
-        const has = rec[k] > 0; V.text(l.g.record, x + 14, y + h - 44, 11, C.muted);
-        V.text(has ? num(+rec[k]) + ' ' + u : l.g.none, x + 14, y + h - 24, 15, has ? C.hi : C.muted, 'left', V.F.ui, '600');
-        if ((cnt[k] | 0) > 0) V.text(l.g.caught(cnt[k] | 0), x + w - 14, y + h - 24, 11, C.muted, 'right');
+        const g = c.createLinearGradient(0, by, 0, by + bh); g.addColorStop(0, ok ? '#2a7f80' : '#1b5560'); g.addColorStop(1, '#0f3b47'); c.fillStyle = g; V.rr(bx, by, bw, bh, 8); c.fill();
+        c.save(); V.rr(bx, by, bw, bh, 8); c.clip();
+        if (!ok) { if (k) c.drawImage(shape(k), cx - 96, k === 'weed' ? by + bh - 10 - 107 : by + bh / 2 + 24 - 88, 192, 128); }
+        else if (k) { const sc = k === 'weed' ? 0.8 : 1.1; c.translate(cx, k === 'weed' ? by + bh - 10 : by + bh / 2 + 24); c.scale(sc, sc); V.drawAt({ kind: k, size: R.KINDS[k].max * 0.95, wx: 0, d: 0, id: 1 }, 0, 0); }
+        else if (e.id === 'elder') { c.translate(cx, by + bh / 2 + 22); c.drawImage(V.glow(), -70, -70, 140, 140); c.scale(1.5, 1.5); V.drawAt({ kind: 'abalone', size: R.KINDS.abalone.max, wx: 0, d: 0, id: 1 }, 0, 0); }
+        else if (e.id === 'stone') { c.translate(cx, by + bh - 16); c.scale(0.8, 0.8); V.stone(0, 0, G.t, false); }
+        else if (e.id === 'jar') { c.translate(cx + 2, by + bh / 2 + 30); c.scale(1.15, 1.15); V.jar(0, 0, G.t); }
+        else { c.strokeStyle = 'rgba(200,235,240,0.55)'; c.lineWidth = 2.5; c.lineCap = 'round'; for (let j = 0; j < 9; j++) { const px = bx + ((j * 47 + G.t * (40 + j * 7)) % (bw + 40)) - 30, py = by + 16 + j * 11.5; c.beginPath(); c.moveTo(px, py); c.lineTo(px + 24 + (j % 3) * 9, py); c.stroke(); } }
+        c.restore();
+        if (!ok) { V.text('?', cx, by + bh / 2 + 2, 60, 'rgba(236,231,220,0.9)', 'center', V.F.title, '700'); V.text(l.unknown, x + 156, y + 34, 20, C.muted, 'left', V.F.ui, '600'); return; }
+        const tx = x + 156, nm = k ? l.kinds[k] : l.sp[e.id], nw = V.width(nm, 20, V.F.ui, '600'); V.text(nm, tx, y + 34, Math.min(20, 20 * (w - 170) / nw), C.cotton, 'left', V.F.ui, '600');
+        if (k) { const has = rec[k] > 0, u = l.unit[k]; V.text(l.g.record, tx, y + 68, 11, C.muted); V.text(has ? num(+rec[k]) + ' ' + u : l.g.none, tx, y + 88, 15, has ? C.hi : C.muted, 'left', V.F.ui, '600'); if ((cnt[k] | 0) > 0) V.text(l.g.caught(cnt[k] | 0), tx, y + 112, 11, C.muted); }
+        let ty = y + 152; const row = (label, body, col) => { V.text(label, x + 14, ty, 11, C.muted); for (const ln of V.wrap(body, fs, w - 76)) { V.text(ln, x + 62, ty, fs, col || C.cotton); ty += fs + 5; } ty += 6; };
+        if (k) { const K = R.KINDS[k], u = l.unit[k], zs = K.zone;
+          row(l.g.lives, zs.map(z => l.zones[z]).join(zh ? '、' : ', ') + ' · ' + l.g.depth(R.ZONES[zs[0]].d0, R.ZONES[zs[zs.length - 1]].d1));
+          row(l.g.size, l.g.sizeLine(num(K.ripe) + ' ' + u, num(K.max) + ' ' + u, Math.ceil((K.ripe - K.start) / K.grow)));
+          row(l.g.worth, l.g.worthLine(R.priceOf(k, K.ripe).toFixed(0), R.priceOf(k, K.max).toFixed(0)), C.hi);
+          row(l.g.knack, l.knackLong[k]); }
+        else { const t = l.gs[e.id]; row(l.gs.where, t.where); row(l.gs.what, t.what, C.hi); row(l.gs.how, t.how); }
       });
+      c.restore();
+      /* more below, more above: soft edges and a scroll bar */
+      if (G.guideScroll < GV.max - 1) { const g = c.createLinearGradient(0, GV.y + GV.h - 46, 0, GV.y + GV.h); g.addColorStop(0, 'rgba(9,21,27,0)'); g.addColorStop(1, 'rgba(9,21,27,0.95)'); c.fillStyle = g; c.fillRect(GV.x, GV.y + GV.h - 46, GV.w, 46); }
+      if (G.guideScroll > 1) { const g = c.createLinearGradient(0, GV.y, 0, GV.y + 30); g.addColorStop(0, 'rgba(9,21,27,0.95)'); g.addColorStop(1, 'rgba(9,21,27,0)'); c.fillStyle = g; c.fillRect(GV.x, GV.y, GV.w, 30); }
+      if (GV.max > 0) { const th = Math.max(40, GV.h * GV.h / GV.total), ty0 = GV.y + (GV.h - th) * (G.guideScroll / GV.max); c.fillStyle = 'rgba(236,231,220,0.1)'; V.rr(GV.bx, GV.y, 8, GV.h, 4); c.fill(); c.fillStyle = G.drag && G.drag.bar ? C.tewak : 'rgba(236,231,220,0.55)'; V.rr(GV.bx, ty0, 8, th, 4); c.fill(); }
     }
   }
 
@@ -1411,6 +1439,7 @@ const Game = (() => {
     const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now; G.t += dt;
     P.pollPad(b => { const map = { a: 'e', b: 'q', y: 'r', start: 'Escape', x: 'Tab', back: 'Escape', rb: 'g' }; if (b === 'lb' && G.screen === 'dive' && !G.modal && G.day) rowTo((zoneOf(G.day.d.x) + 1) % R.ZONES.length); else if (G.modal === 'guide' && (b === 'a' || b === 'b')) onKey('Escape'); else if (G.screen === 'dive' && map[b]) onKey(map[b]); else if (b === 'rb') onKey('g'); else if (b === 'a') onKey('Enter'); });
     if (!G.modal && G.screen === 'dive') updateDive(dt);
+    if (G.modal === 'guide') { const k = P.held, pad = P.padAxes(); scrollGuide(((k.has('ArrowDown') || k.has('KeyS') ? 1 : 0) - (k.has('ArrowUp') || k.has('KeyW') ? 1 : 0) + (pad ? pad.y : 0)) * 700 * dt); }
     if (G.toast) { G.toast.t -= dt; if (G.toast.t <= 0) G.toast = null; }
     A.tick();
     draw(); P.frame(frame);
@@ -1426,10 +1455,12 @@ const Game = (() => {
   function onDown(p) {
     A.unlock(); A.setVol(Save.data.vol); G.mouse = p;
     for (let i = G.hits.length - 1; i >= 0; i--) { const h = G.hits[i]; if (p.x >= h.x && p.x <= h.x + h.w && p.y >= h.y && p.y <= h.y + h.h) { A.play('ui'); h.fn(); return; } }
+    if (G.modal === 'guide') { const GV = guideView(); if (p.y >= GV.y && p.y <= GV.y + GV.h) { if (p.x >= GV.bx - 8 && p.x <= GV.bx + 18) { G.drag = { bar: true }; barScroll(p.y); } else if (p.x >= GV.x && p.x <= GV.x + GV.w) G.drag = { y: p.y, from: G.guideScroll || 0 }; } }
   }
+  function onMove(p) { G.mouse = p; if (G.drag && G.modal === 'guide') { if (G.drag.bar) barScroll(p.y); else { G.guideScroll = G.drag.from - (p.y - G.drag.y); scrollGuide(0); } } }
   function onKey(key, e) {
     A.unlock(); A.setVol(Save.data.vol);
-    if (G.modal === 'guide') { if (key === 'Escape' || key === 'Enter' || key === 'g' || key === 'G') G.modal = G.guideBack || null; return; }
+    if (G.modal === 'guide') { if (key === 'Escape' || key === 'Enter' || key === 'g' || key === 'G') G.modal = G.guideBack || null; else if (key === 'PageDown' || key === ' ') scrollGuide(420); else if (key === 'PageUp') scrollGuide(-420); else if (key === 'Home') scrollGuide(-1e5); else if (key === 'End') scrollGuide(1e5); return; }
     if (key === 'g' || key === 'G') { if (G.modal === null || G.modal === 'pause') { openGuide(); return; } }
     if (G.modal) { if (key === 'Escape') { G.modal = G.modal === 'pause' ? null : (G.screen === 'dive' ? 'pause' : null); } else if (key === 'Enter' && G.modal === 'how') { if (G.howPage < L().howPages.length - 1) G.howPage++; else G.modal = G.screen === 'dive' ? 'pause' : null; } return; }
     if (G.screen === 'dive') {
@@ -1451,10 +1482,11 @@ const Game = (() => {
   function boot() {
     Save.load(); V.loadTex(); A.setVol(Save.data.vol);
     const fit = () => P.fit(); fit(); P.onResize(fit);
-    P.onPointer(onDown, p => { G.mouse = p; }, () => {}, () => {});
+    P.onPointer(onDown, onMove, () => { G.drag = null; }, () => { G.drag = null; });
+    P.onWheel((sign, px) => { if (G.modal === 'guide') scrollGuide(Math.max(-140, Math.min(140, px || sign * 70))); });
     P.onKey(onKey);
     P.onHide(() => { if (G.screen === 'dive' && !G.modal) G.modal = 'pause'; });
-    if (typeof DEBUG_BUILD !== 'undefined' && DEBUG_BUILD) window.__g = { G, R, Save, A, V, place, rowTo, inReach, openGuide, zoneOf, known, newSeason, startDay, endDay, sleep, take, startSkill, nearest, client: (x, y) => ({ x: P.ox + x * P.scale, y: P.oy + y * P.scale }) };
+    if (typeof DEBUG_BUILD !== 'undefined' && DEBUG_BUILD) window.__g = { G, R, Save, A, V, place, rowTo, inReach, openGuide, zoneOf, known, guideView, see, newSeason, startDay, endDay, sleep, take, startSkill, nearest, client: (x, y) => ({ x: P.ox + x * P.scale, y: P.oy + y * P.scale }) };
     P.frame(frame);
   }
   return { boot };
