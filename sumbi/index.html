@@ -1119,7 +1119,6 @@ const Game = (() => {
     const grad = c.createLinearGradient(0, 0, 0, H); grad.addColorStop(0, 'rgba(10,14,18,0.55)'); grad.addColorStop(0.5, 'rgba(10,14,18,0.05)'); grad.addColorStop(1, 'rgba(10,14,18,0.6)'); c.fillStyle = grad; c.fillRect(0, 0, W, H);
     V.text(l.title, W / 2, 170, Save.data.lang === 'zh' ? 86 : 96, C.cotton, 'center', V.F.title, '700');
     V.text(Save.data.lang === 'zh' ? 'SUMBI' : '一口气', W / 2, 238, 22, C.tewak, 'center', V.F.title, '600');
-    V.text(l.sub, W / 2, 280, 18, C.cotton, 'center');
     const has = !!Save.data.run, items = []; if (has) items.push([l.cont, () => { const r = Save.loadRun(); if (r) { G.run = r; startDay(); } else { Save.persist(null); } }]);
     items.push([l.newSeason, () => newSeason()], [l.how, () => { G.modal = 'how'; G.howPage = 0; }], [l.settings, () => { G.modal = 'settings'; }]);
     items.forEach(([t, fn], i) => { const y = 360 + i * 64, hot = hit(W / 2 - 150, y, 300, 50, fn); V.button(W / 2 - 150, y, 300, 50, t, hot, i === 0); });
