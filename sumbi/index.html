@@ -309,7 +309,7 @@ const STRS = {
     weekPaid: (w, n) => 'Week ' + w + ' paid: ' + n + '.', broke: 'You could not pay. The season is over.', won: 'You paid every week. The season is done.',
     seasonOver: 'Season over', stats: (w, m) => 'Weeks paid: ' + w + ' · Money left: ' + m, again: 'New season', menu: 'Title',
     lang: 'Language', vol: 'Volume', clear: 'Clear progress', cleared: 'Progress cleared', on: 'On', off: 'Off',
-    controls: 'Swim: arrows / WASD · Kick: Shift · Take: E · Drop: Q · Ashore: R · Pause: Esc',
+    controls: 'Swim: arrows / WASD · Kick: Shift · Take: E · Next target: Tab · Drop: Q · Boat: 1–5 · Ashore: R · Pause: Esc · Pad: A take, B drop, Y ashore, Start pause',
     credits: 'Textures: ambientCG (CC0). Fonts: Cormorant Garamond, Work Sans (OFL). Sound: synthesized.',
     howPages: [
       ['One breath', 'You are a haenyeo, a Jeju diver, in the 1960s. You dive without air tanks: each dive is one breath. If it runs out under water you black out and lose that dive\'s catch.'],
@@ -318,7 +318,8 @@ const STRS = {
       ['The reef remembers', 'There is one reef for the whole season. Small ones are worth little; left alone, they grow, and ripe ones spawn at night. Take everything and the reef is empty by week three.'],
       ['Pay the week', 'Sell at the co-op each evening. Every Saturday the family owes money, more each week. Spend the rest on gear, or on young ones from the hatchery to restock the reef.']
     ],
-    pause: 'Paused', resume: 'Resume', quit: 'Save and quit', nextDay: 'Next day'
+    pause: 'Paused', resume: 'Resume', quit: 'Save and quit', nextDay: 'Next day',
+    boat: 'Boat: click a zone or press 1–5 to row there', rowTo: z => 'Rowed out to the ' + z, ripeLeft: (n, k) => n + ' ripe ' + k + ' left in this zone', next: 'Tab: next one'
   },
   zh: {
     title: '一口气', sub: '一片礁石，一整季，一次一口气。', version: '试玩版 · 第 1 版',
@@ -350,7 +351,7 @@ const STRS = {
     weekPaid: (w, n) => '第 ' + w + ' 周交了 ' + n + '。', broke: '交不出钱，这一季结束了。', won: '每周都交上了，这一季圆满结束。',
     seasonOver: '这一季结束', stats: (w, m) => '交上的周数：' + w + ' · 剩下的钱：' + m, again: '再来一季', menu: '回标题',
     lang: '语言', vol: '音量', clear: '清除进度', cleared: '进度已清除', on: '开', off: '关',
-    controls: '游动：方向键 / WASD · 用力蹬：Shift · 采：E · 丢：Q · 上岸：R · 暂停：Esc',
+    controls: '游动：方向键 / WASD · 用力蹬：Shift · 采：E · 换目标：Tab · 丢：Q · 坐船：1～5 · 上岸：R · 暂停：Esc · 手柄：A 采、B 丢、Y 上岸、Start 暂停',
     credits: '材质：ambientCG（CC0）。字体：Cormorant Garamond、Work Sans（OFL）。声音：程序合成。',
     howPages: [
       ['一口气', '你是 1960 年代济州岛的海女。不背气瓶，一次下潜就是一口气。在水下把气用完会晕过去，这一潜的收获就丢了。'],
@@ -359,7 +360,8 @@ const STRS = {
       ['礁石记得你', '整季只有这一片礁石。小的不值钱，留着它会长大，成熟的夜里会繁殖。见什么拿什么，第三周礁石就空了。'],
       ['每周交钱', '每天傍晚在合作社卖货。每周六家里要交一笔钱，一周比一周多。剩下的钱可以买装备，也可以买育苗场的幼苗补种礁石。']
     ],
-    pause: '暂停', resume: '继续', quit: '保存并退出', nextDay: '下一天'
+    pause: '暂停', resume: '继续', quit: '保存并退出', nextDay: '下一天',
+    boat: '坐船：点一个区域或按 1～5 划过去', rowTo: z => '划到了' + z, ripeLeft: (n, k) => '这一区还剩 ' + n + ' 只成熟的' + k, next: 'Tab 换一个'
   }
 };
 
@@ -376,7 +378,8 @@ const Save = (() => {
     if (raw.run) d.run = raw.run;
     data = d; return data;
   }
-  function persist(run) { if (run !== undefined) data.run = run ? Rules.serializeRun(run) : null; Platform.store(data); }
+  /* a deep copy: the live reef keeps changing during the day, the save must not */
+  function persist(run) { if (run !== undefined) data.run = run ? JSON.parse(JSON.stringify(Rules.serializeRun(run))) : null; Platform.store(data); }
   function loadRun() { return data.run ? Rules.restoreRun(JSON.parse(JSON.stringify(data.run))) : null; }
   function clear() { const lang = data.lang, vol = data.vol; data = blank(); data.lang = lang; data.vol = vol; Platform.store(data); }
   return { get data() { return data; }, load, persist, loadRun, clear };
@@ -768,8 +771,14 @@ const Game = (() => {
   }
   /* creatures sit on the rock: snap each to the sea floor where it lives (the rules keep their own depth for the simulation) */
   function place(c) { c.wx = wxOf(c); const Z = R.ZONES[c.zone]; c.d = Math.max(Z.d0, Math.min(Z.d1 + 1.6, V.floorAt(c.wx) - 0.35)); }
+  /* creatures piled on one spot make E grab the wrong one: push them at least 0.9 m apart along each zone */
+  function spread(items) {
+    R.ZONES.forEach((Z, zi) => { const zs = items.filter(c => c.zone === zi).sort((a, b) => a.x - b.x);
+      for (let i = 1; i < zs.length; i++) if (zs[i].x - zs[i - 1].x < 0.9) zs[i].x = Math.min(Z.width, zs[i - 1].x + 0.9);
+      for (let i = zs.length - 2; i >= 0; i--) if (zs[i + 1].x - zs[i].x < 0.9) zs[i].x = Math.max(0, zs[i + 1].x - 0.9); });
+  }
   function startDay() {
-    const run = G.run; for (const c of run.reef.items) place(c);
+    const run = G.run; spread(run.reef.items); for (const c of run.reef.items) place(c);
     Save.persist(run);
     G.day = {
       divesLeft: R.DIVE_MIN, haul: [], blackout: false, done: false,
@@ -790,11 +799,12 @@ const Game = (() => {
     const m = Math.hypot(ax, ay); if (m > 1) { ax /= m; ay /= m; }
     return { ax, ay, sprint: k.has('ShiftLeft') || k.has('ShiftRight') || pad.sprint, hold: k.has('KeyE') || k.has('Space') };
   }
+  function inReach(d) { if (!d.under) return []; const hx = d.x + d.facing * 0.7; return G.run.reef.items.map(c => ({ c, dist: Math.hypot(c.wx - hx, c.d - d.y) })).filter(o => o.dist < 1.5).sort((a, b) => a.dist - b.dist).map(o => o.c); }
   function nearest(d) {
-    if (!d.under) return null; const hx = d.x + d.facing * 0.7; let best = null, bd = 1.5;
-    for (const c of G.run.reef.items) { const dist = Math.hypot(c.wx - hx, c.d - d.y); if (dist < bd) { bd = dist; best = c; } }
-    return best;
+    const list = inReach(d); if (!list.length) { G.pick = null; return null; }
+    if (G.pick && list.includes(G.pick)) return G.pick; return list[0];
   }
+  function nextTarget() { const list = inReach(G.day.d); if (list.length < 2) return; const cur = nearest(G.day.d); G.pick = list[(list.indexOf(cur) + 1) % list.length]; A.play('ui'); }
   function updateDive(dt) {
     const day = G.day, d = day.d, run = G.run, B = R.breathOf(run), inp = input();
     if (day.done) return;
@@ -818,6 +828,7 @@ const Game = (() => {
       d.vy += (buoy + 0.16 * kg) * dt;
       const drag = Math.exp(-2.1 * dt); d.vx *= drag; d.vy *= drag;
       const vmax = sp * (inp.sprint ? 1.65 : 1.15), v = Math.hypot(d.vx, d.vy); if (v > vmax) { d.vx *= vmax / v; d.vy *= vmax / v; }
+      if (d.vy < 0) { const up = vmax * Math.max(0.35, 1 - 0.09 * kg); if (-d.vy > up) d.vy = -up; }
       d.x += d.vx * dt; d.y += d.vy * dt;
       const fl = V.floorAt(d.x) - 0.45; if (d.y > fl) { d.y = fl; d.vy = Math.min(0, d.vy); }
       d.x = Math.max(-0.2, Math.min(R.REEF_W + 3, d.x));
@@ -835,6 +846,10 @@ const Game = (() => {
     /* camera */
     const tx = d.x + d.facing * 2.5, ty = d.under ? Math.max(-2.5, Math.min(18, d.y + 0.8, V.floorAt(d.x) - 2.2)) : Math.min(1.2, V.floorAt(d.x) - 4);
     V.cam.x += (tx - V.cam.x) * Math.min(1, dt * 3); V.cam.y += (ty - V.cam.y) * Math.min(1, dt * 3);
+  }
+  function rowTo(z) {
+    const day = G.day, d = day.d; if (!day || d.under || day.done || day.fade > 0 || z < 0 || z >= R.ZONES.length) return;
+    const x = R.ZX[z] + R.ZONES[z].width / 2; d.x = x; d.vx = 0; day.float.x = x - 1.2; V.cam.x = x; A.play('splash'); toast(L().rowTo(L().zones[z])); see('boat');
   }
   function tryDive() {
     const day = G.day, d = day.d, B = R.breathOf(G.run);
@@ -869,7 +884,7 @@ const Game = (() => {
     const before = G.run.money, sold = R.sell(G.run, day.haul);
     G.ledger = { haul: day.haul, sold, before, blackout: day.blackout };
     for (const c of day.haul) { const rec = Save.data.stats.records; if (!rec[c.kind] || c.size > rec[c.kind]) rec[c.kind] = Math.round(c.size * 10) / 10; G.run.stats.taken++; if (!R.ripe(c)) G.run.stats.young++; }
-    G.screen = 'coop'; A.setBreath(null); A.setDepth(0); if (sold > 0) A.play('coin');
+    G.screen = 'coop'; G.toast = null; A.setBreath(null); A.setDepth(0); if (sold > 0) A.play('coin');
   }
   function sleep() {
     const run = G.run, before = run.reef.items.length, ids = new Set(run.reef.items.map(c => c.id));
@@ -961,10 +976,12 @@ const Game = (() => {
   }
   function label(c) {
     const l = L(), K = R.KINDS[c.kind], x = V.sx(c.wx), y = V.sy(c.d) - 70 - 30 * R.sizeFrac(c.kind, c.size), ripe = R.ripe(c);
-    const lines = [l.kinds[c.kind] + '  ' + l.size(c.size, l.unit[c.kind]), (ripe ? l.ripe : l.young(K.ripe + ' ' + l.unit[c.kind])) + ' · ' + l.worth(R.priceOf(c.kind, c.size).toFixed(0))];
-    const w = Math.max(...lines.map(s => V.width(s, 14))) + 28; V.panel(x - w / 2, y - 26, w, 52, 0.78);
+    const left = G.run.reef.items.filter(o => o.zone === c.zone && o.kind === c.kind && R.ripe(o)).length;
+    const lines = [l.kinds[c.kind] + '  ' + l.size(c.size, l.unit[c.kind]), (ripe ? l.ripe : l.young(K.ripe + ' ' + l.unit[c.kind])) + ' · ' + l.worth(R.priceOf(c.kind, c.size).toFixed(0)), l.ripeLeft(left, l.kinds[c.kind])];
+    const w = Math.max(...lines.map(s => V.width(s, 14))) + 28; V.panel(x - w / 2, y - 26, w, 72, 0.78);
+    V.text(lines[2], x, y + 32, 12, left <= 2 ? C.red : C.muted, 'center');
     V.text(lines[0], x, y - 9, 15, C.cotton, 'center', V.F.ui, '600'); V.text(lines[1], x, y + 12, 13, ripe ? C.hi : '#9fd3c6', 'center');
-    if (!G.day.skill) { const full = G.day.d.carry.length >= R.capOf(G.run); V.text(full ? l.full : (l.tip.take + ' · ' + l.skill[c.kind]), x, y + 44, 13, full ? C.red : C.cotton, 'center'); }
+    if (!G.day.skill) { const full = G.day.d.carry.length >= R.capOf(G.run), many = inReach(G.day.d).length > 1; V.text(full ? l.full : (l.tip.take + ' · ' + l.skill[c.kind] + (many ? ' · ' + l.next : '')), x, y + 62, 13, full ? C.red : C.cotton, 'center'); }
   }
   function skillUI(s) {
     const l = L(), x = V.sx(s.c.wx), y = V.sy(s.c.d) + 54; V.panel(x - 120, y - 6, 240, 46, 0.8); V.text(l.skill[s.kind], x, y + 6, 13, C.cotton, 'center');
@@ -1008,7 +1025,9 @@ const Game = (() => {
   function reefStrip() {
     const l = L(), c = ctx(), x0 = W / 2 - 300, y0 = 62, w = 600; V.panel(x0, y0, w, 58, 0.5); V.text(l.reefHealth, x0 + 14, y0 + 16, 12, C.muted);
     const reach = R.reachable(G.run);
+    V.text(l.boat, x0 + w / 2, y0 + 72, 12, C.muted, 'center');
     R.ZONES.forEach((z, i) => { const zx = x0 + 70 + i * 106, items = G.run.reef.items.filter(cc => cc.zone === i), rp = items.filter(R.ripe).length;
+      const hot = hit(zx - 6, y0 + 4, 100, 52, () => rowTo(i)); if (hot) { c.fillStyle = 'rgba(232,105,42,0.25)'; V.rr(zx - 6, y0 + 4, 100, 52, 6); c.fill(); }
       c.globalAlpha = reach.includes(i) ? 1 : 0.45; V.text(l.zones[i], zx, y0 + 16, 12, C.cotton);
       c.fillStyle = 'rgba(255,255,255,0.1)'; c.fillRect(zx, y0 + 30, 92, 8); c.fillStyle = C.hi; c.fillRect(zx, y0 + 30, 92 * Math.min(1, rp / z.cap), 8); c.fillStyle = '#9fd3c6'; c.fillRect(zx + 92 * Math.min(1, rp / z.cap), y0 + 30, 92 * Math.min(1, (items.length - rp) / z.cap), 8);
       V.text(rp + ' / ' + items.length, zx, y0 + 48, 11, C.muted); c.globalAlpha = 1; });
@@ -1061,8 +1080,8 @@ const Game = (() => {
     for (const k of R.KIND_IDS) {
       const zone = restockZone(k); const can = zone != null && run.money >= R.RESTOCK_COST;
       const hot = hit(bx, gy, 98, 54, () => { if (zone != null && R.restock(run, zone, k)) { for (const c2 of run.reef.items) place(c2); A.play('coin'); toast(l.where(l.zones[zone])); Save.persist(run); } });
-      V.inkButton(bx, gy, 98, 54, '', hot && can, !can); c.save(); c.translate(bx + 26, gy + 30); c.scale(0.42, 0.42); V.drawAt({ kind: k, size: R.KINDS[k].ripe, wx: 0, d: 0, id: 1 }, 0, 0); c.restore();
-      V.text(l.kinds[k], bx + 64, gy + 27, 12, can ? C.paperInk : 'rgba(42,34,25,0.55)', 'center', V.F.ui, '600'); bx += 104;
+      V.inkButton(bx, gy, 98, 54, '', hot && can, !can); c.save(); c.translate(bx + 22, gy + 30); c.scale(0.38, 0.38); V.drawAt({ kind: k, size: R.KINDS[k].ripe, wx: 0, d: 0, id: 1 }, 0, 0); c.restore();
+      V.text(l.kinds[k], bx + 66, gy + 27, 11, can ? C.paperInk : 'rgba(42,34,25,0.55)', 'center', V.F.ui, '600'); bx += 104;
     }
     const sh = hit(690, 600, 500, 50, sleep); V.button(690, 600, 500, 50, l.sleep, sh, true);
     if (G.toast) { const s = G.toast; V.panel(W / 2 - 300, H - 44, 600, 34, 0.85); V.text(s.s, W / 2, H - 27, 15, s.col, 'center'); }
@@ -1134,6 +1153,7 @@ const Game = (() => {
   let last = 0;
   function frame(now) {
     const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now; G.t += dt;
+    P.pollPad(b => { const map = { a: 'e', b: 'q', y: 'r', start: 'Escape', x: 'Tab', back: 'Escape' }; if (G.screen === 'dive' && map[b]) onKey(map[b]); else if (b === 'a' && G.screen !== 'dive') onKey('Enter'); });
     if (!G.modal && G.screen === 'dive') updateDive(dt);
     if (G.toast) { G.toast.t -= dt; if (G.toast.t <= 0) G.toast = null; }
     A.tick();
@@ -1160,6 +1180,8 @@ const Game = (() => {
       if (day.skill && day.skill.kind === 'octopus' && octoKey(key)) return;
       if (key === 'e' || key === 'E' || key === ' ') { if (day.skill) skillPress(); else { const c = nearest(day.d); if (c) startSkill(c); } return; }
       if (key === 'q' || key === 'Q') { dropLast(); return; }
+      if (key === 'Tab') { nextTarget(); return; }
+      if (/^[1-5]$/.test(key) && !day.d.under) { rowTo(+key - 1); return; }
       if ((key === 'r' || key === 'R') && !day.d.under) { endDay(); return; }
       return false;
     }
@@ -1174,7 +1196,7 @@ const Game = (() => {
     P.onPointer(onDown, p => { G.mouse = p; }, () => {}, () => {});
     P.onKey(onKey);
     P.onHide(() => { if (G.screen === 'dive' && !G.modal) G.modal = 'pause'; });
-    if (typeof DEBUG_BUILD !== 'undefined' && DEBUG_BUILD) window.__g = { G, R, Save, A, V, place, newSeason, startDay, endDay, sleep, take, startSkill, nearest, client: (x, y) => ({ x: P.ox + x * P.scale, y: P.oy + y * P.scale }) };
+    if (typeof DEBUG_BUILD !== 'undefined' && DEBUG_BUILD) window.__g = { G, R, Save, A, V, place, rowTo, inReach, newSeason, startDay, endDay, sleep, take, startSkill, nearest, client: (x, y) => ({ x: P.ox + x * P.scale, y: P.oy + y * P.scale }) };
     P.frame(frame);
   }
   return { boot };
