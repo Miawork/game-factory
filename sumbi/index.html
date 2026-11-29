@@ -479,6 +479,51 @@ const View = (() => {
     if (k === 'basalt') { /* the porous look of Jeju basalt: small dark pits */ const r = Rules.makeRng(7); for (let i = 0; i < 120; i++) { g.fillStyle = 'rgba(0,0,0,' + (0.25 + r() * 0.35) + ')'; g.beginPath(); g.ellipse(r() * s, r() * s, 1 + r() * 3.5, 1 + r() * 2.5, r() * 3, 0, 7); g.fill(); } }
     return (pats[key] = ctx.createPattern(c, 'repeat'));
   }
+  /* The same pattern, pinned to the world so the stone does not slide when the camera moves. */
+  function wpattern(k, tint, scale) {
+    const p = pattern(k, tint, scale); if (typeof p === 'string') return p;
+    if (p.setTransform && typeof DOMMatrix !== 'undefined') p.setTransform(new DOMMatrix([1, 0, 0, 1, W / 2 - cam.x * PX, H / 2 - cam.y * PX]));
+    return p;
+  }
+  /* Caustics: light focused by the waves onto the sea floor. One tile, drawn twice drifting in different directions. */
+  let caustic = null;
+  function causticTile() {
+    if (caustic) return caustic; const s = 256, c = P.makeCanvas(s, s), g = c.getContext('2d'), im = g.createImageData(s, s);
+    for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
+      const u = x / s * Math.PI * 2, v = y / s * Math.PI * 2;
+      let a = Math.sin(u * 3 + Math.sin(v * 2) * 1.6) + Math.sin(v * 3 + Math.sin(u * 2 + 1) * 1.6) + Math.sin((u + v) * 2 + 0.7);
+      const l = Math.pow(Math.max(0, 1 - Math.abs(a) / 0.9), 3), i = (y * s + x) * 4;
+      im.data[i] = 200; im.data[i + 1] = 245; im.data[i + 2] = 235; im.data[i + 3] = Math.round(l * 255);
+    }
+    g.putImageData(im, 0, 0); return (caustic = c);
+  }
+  /* fish schools: their path is a function of time; they scatter from the diver */
+  const schools = [];
+  function makeSchools() {
+    const r = Rules.makeRng(41);
+    for (let i = 0; i < 9; i++) { const x = 8 + r() * (Rules.REEF_W - 16), d = 2.5 + r() * 15, n = 6 + Math.floor(r() * 9), col = r() < 0.5 ? '#bcd3d0' : r() < 0.5 ? '#3d6fa0' : '#d9b35a';
+      const fish = []; for (let k = 0; k < n; k++) fish.push({ ox: (r() - 0.5) * 3, oy: (r() - 0.5) * 1.4, p: r() * 6, s: 0.7 + r() * 0.5 }); schools.push({ x, d, ax: 4 + r() * 6, ay: 0.6 + r() * 1, w: 0.05 + r() * 0.06, p: r() * 6, fish, col }); }
+  }
+  let diverPos = null;
+  function setDiver(x, y) { diverPos = x == null ? null : { x, y }; }
+  function drawFish(t) {
+    if (!schools.length) makeSchools();
+    for (const sc of schools) {
+      const cx = sc.x + Math.sin(t * sc.w + sc.p) * sc.ax, cy = Math.max(1, sc.d + Math.sin(t * sc.w * 1.7 + sc.p) * sc.ay), dir = Math.cos(t * sc.w + sc.p) >= 0 ? 1 : -1;
+      if (Math.abs(sx(cx) - W / 2) > W) continue;
+      for (const f of sc.fish) {
+        let fx = cx + f.ox + Math.sin(t * 1.3 + f.p) * 0.3, fy = cy + f.oy + Math.cos(t * 1.1 + f.p) * 0.2;
+        if (diverPos) { const dx = fx - diverPos.x, dy = fy - diverPos.y, dd = Math.hypot(dx, dy); if (dd < 3.2) { const k = (3.2 - dd) * 0.9 / (dd + 0.2); fx += dx * k; fy += dy * k; } }
+        fy = Math.max(0.4, Math.min(fy, floorAt(fx) - 0.6));
+        const x = sx(fx), y = sy(fy); if (x < -20 || x > W + 20 || y < -20 || y > H + 20) continue;
+        const L = 9 * f.s, wag = Math.sin(t * 9 + f.p) * 3;
+        ctx.fillStyle = sc.col; ctx.globalAlpha = Math.max(0.35, 0.9 - fy * 0.03);
+        ctx.beginPath(); ctx.ellipse(x, y, L, L * 0.38, 0, 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(x - dir * L * 0.8, y); ctx.lineTo(x - dir * L * 1.5, y - 4 + wag); ctx.lineTo(x - dir * L * 1.5, y + 4 + wag); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
   /* ---------- text and widgets ---------- */
   function text(s, x, y, size, color, align, font, weight) {
     ctx.font = (weight || '500') + ' ' + size + 'px ' + (font || F.ui); ctx.fillStyle = color || C.cotton; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle'; ctx.fillText(s, x, y);
@@ -512,7 +557,6 @@ const View = (() => {
   /* sea floor depth along x: steps down zone by zone, with rough basalt */
   const floorCache = [];
   function floorAt(x) {
-    const i = Math.max(0, Math.min(floorCache.length - 1, Math.round(x * 4 + 40)));
     if (!floorCache.length) {
       const r = Rules.makeRng(11);
       for (let k = 0; k < (Rules.REEF_W + 30) * 4; k++) {
@@ -523,7 +567,8 @@ const View = (() => {
       }
       for (let pass = 0; pass < 2; pass++) for (let k = 1; k < floorCache.length - 1; k++) floorCache[k] = (floorCache[k - 1] + floorCache[k] * 2 + floorCache[k + 1]) / 4;
     }
-    return floorCache[i];
+    const f = Math.max(0, Math.min(floorCache.length - 1.001, x * 4 + 40)), i = Math.floor(f), u = f - i;
+    return floorCache[i] * (1 - u) + floorCache[i + 1] * u;
   }
   /* static decoration, made once */
   let decor = null;
@@ -565,31 +610,49 @@ const View = (() => {
       }
       ctx.restore();
     }
-    /* far rocks (parallax silhouettes) */
-    ctx.fillStyle = 'rgba(6,24,30,0.45)';
-    for (const rk of decor.rocks) { const x = (rk.x - cam.x) * PX * 0.7 + W / 2 + 60, y = sy(rk.f) - 20; if (x < -200 || x > W + 200) continue; ctx.beginPath(); ctx.ellipse(x, y, rk.w * PX * 0.9, rk.h * PX * 0.6, 0, Math.PI, 0); ctx.fill(); }
+    /* distance: a faint reef far behind, lost in the haze */
+    ctx.fillStyle = 'rgba(10,40,48,0.22)'; ctx.beginPath(); ctx.moveTo(0, H);
+    for (let px = 0; px <= W; px += 16) { const x = cam.x * 0.6 + (px - W / 2) / PX; ctx.lineTo(px, sy(floorAt(x + 30) - 2.5 - Math.sin(x * 0.3) * 1.2) * 0.85 + H * 0.15 - (cam.y * PX) * 0.15); } ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
     /* kelp */
     for (const k of decor.kelp) {
       const x = sx(k.x), y = sy(k.d); if (x < -60 || x > W + 60) continue; ctx.strokeStyle = 'rgba(107,122,46,0.75)'; ctx.lineWidth = 5; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(x, y); for (let s = 1; s <= 6; s++) ctx.lineTo(x + Math.sin(t * 1.2 + k.p + s * 0.7) * s * 2.2, y - s * k.h * PX / 6); ctx.stroke();
     }
-    /* the floor and near rocks, basalt */
-    ctx.fillStyle = pattern('basalt', '#6c7c7a', 1); ctx.beginPath(); ctx.moveTo(0, H);
-    for (let px = 0; px <= W; px += 8) { const x = cam.x + (px - W / 2) / PX; ctx.lineTo(px, sy(floorAt(x))); } ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
-    /* light from above catches the rock tops */
-    ctx.strokeStyle = 'rgba(170,215,205,' + Math.max(0.08, 0.32 - cam.y * 0.012) + ')'; ctx.lineWidth = 3; ctx.beginPath();
-    for (let px = 0; px <= W; px += 8) { const x = cam.x + (px - W / 2) / PX; ctx.lineTo(px, sy(floorAt(x)) + 2); } ctx.stroke();
-    for (const rk of decor.rocks) {
-      const x = sx(rk.x), y = sy(rk.f); if (x < -200 || x > W + 200) continue;
-      ctx.fillStyle = pattern('basalt', rk.s < 0.5 ? '#74858a' : '#5e6f72', 0.8); ctx.beginPath(); ctx.moveTo(x - rk.w * PX / 2, y + 10);
-      ctx.quadraticCurveTo(x - rk.w * PX * 0.45, y - rk.h * PX * 0.9, x, y - rk.h * PX); ctx.quadraticCurveTo(x + rk.w * PX * 0.5, y - rk.h * PX * 0.8, x + rk.w * PX / 2, y + 10); ctx.fill();
+    /* the floor and near rocks, basalt: sampled at fixed world steps so the outline never shimmers */
+    const x0 = Math.floor((left - 1) * 4) / 4, x1 = right + 1, floorPath = () => { ctx.beginPath(); ctx.moveTo(sx(x0), H + 10); for (let x = x0; x <= x1; x += 0.25) ctx.lineTo(sx(x), sy(floorAt(x))); ctx.lineTo(sx(x1), H + 10); ctx.closePath(); };
+    const rockPath = rk => { const x = sx(rk.x), y = sy(rk.f); ctx.beginPath(); ctx.moveTo(x - rk.w * PX / 2, y + 14); ctx.quadraticCurveTo(x - rk.w * PX * 0.45, y - rk.h * PX * 0.9, x, y - rk.h * PX); ctx.quadraticCurveTo(x + rk.w * PX * 0.5, y - rk.h * PX * 0.8, x + rk.w * PX / 2, y + 14); ctx.closePath(); };
+    const visible = decor.rocks.filter(rk => Math.abs(sx(rk.x) - W / 2) < W / 2 + 200);
+    ctx.fillStyle = wpattern('basalt', '#6c7c7a', 1); floorPath(); ctx.fill();
+    for (const rk of visible) { ctx.fillStyle = wpattern('basalt', rk.s < 0.5 ? '#74858a' : '#62757a', 1); rockPath(rk); ctx.fill(); }
+    /* shading: light from above on the tops, darkness in the body of the rock */
+    ctx.save(); ctx.beginPath(); ctx.moveTo(sx(x0), H + 10); for (let x = x0; x <= x1; x += 0.25) ctx.lineTo(sx(x), sy(floorAt(x))); ctx.lineTo(sx(x1), H + 10); ctx.closePath(); ctx.clip();
+    let fTop = H; for (let x = x0; x <= x1; x += 1) fTop = Math.min(fTop, sy(floorAt(x)));
+    { const g = ctx.createLinearGradient(0, fTop, 0, Math.min(H, fTop + 260)); g.addColorStop(0, 'rgba(4,16,20,0)'); g.addColorStop(1, 'rgba(4,16,20,0.36)'); ctx.fillStyle = g; ctx.fillRect(0, fTop, W, H - fTop); }
+    ctx.strokeStyle = 'rgba(4,16,20,0.22)'; ctx.lineWidth = 26; ctx.beginPath(); for (let x = x0; x <= x1; x += 0.5) ctx.lineTo(sx(x), sy(floorAt(x)) + 22); ctx.stroke();
+    /* caustics dance on the shallow floor */
+    const ca = cam.y > 7 ? 0 : Math.max(0, 0.55 - Math.max(0, cam.y - 1) * 0.075);
+    if (ca > 0.02) { const tile = causticTile(); ctx.save(); ctx.beginPath();
+      for (let x = x0; x <= x1; x += 0.5) ctx.lineTo(sx(x), sy(floorAt(x)) - 2); for (let x = x1; x >= x0; x -= 0.5) ctx.lineTo(sx(x), sy(floorAt(x)) + 90); ctx.closePath(); ctx.clip();
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ca * 0.5;
+      for (const [vx, vy, sc] of [[14, 6, 1.6], [-10, 9, 1.25]]) { const pt = ctx.createPattern(tile, 'repeat'); if (pt.setTransform) pt.setTransform(new DOMMatrix([sc, 0, 0, sc, W / 2 - cam.x * PX + t * vx, H / 2 - cam.y * PX + t * vy])); ctx.fillStyle = pt; ctx.fillRect(0, Math.max(0, fTop - 4), W, Math.min(H, fTop + 300) - Math.max(0, fTop - 4)); }
+      ctx.restore(); }
+    ctx.restore();
+    for (const rk of visible) {
+      const y = sy(rk.f), top = y - rk.h * PX, g = ctx.createLinearGradient(0, top, 0, y + 14);
+      g.addColorStop(0, 'rgba(190,230,220,' + Math.max(0.05, 0.22 - cam.y * 0.01) + ')'); g.addColorStop(0.35, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(4,16,20,0.45)'); ctx.fillStyle = g; rockPath(rk); ctx.fill();
     }
+    /* light from above catches the rock tops */
+    ctx.strokeStyle = 'rgba(170,215,205,' + Math.max(0.08, 0.32 - cam.y * 0.012) + ')'; ctx.lineWidth = 2.5; ctx.beginPath();
+    for (let x = x0; x <= x1; x += 0.25) ctx.lineTo(sx(x), sy(floorAt(x)) + 1.5); ctx.stroke();
     /* soft corals on the deep walls */
     for (const c of decor.corals) {
       const x = sx(c.x), y = sy(c.d); if (x < -40 || x > W + 40 || y < -40 || y > H + 40) continue;
       ctx.fillStyle = c.c; ctx.globalAlpha = 0.85; for (let b = 0; b < 5; b++) { const a = -Math.PI / 2 + (b - 2) * 0.35 + Math.sin(t + c.p) * 0.05; ctx.beginPath(); ctx.ellipse(x + Math.cos(a) * 10 * c.s, y + Math.sin(a) * 12 * c.s, 7 * c.s, 9 * c.s, a, 0, 7); ctx.fill(); }
       ctx.globalAlpha = 1;
     }
+    drawFish(t);
+    /* from below, the surface is a bright, moving ceiling */
+    if (surfY > -40 && surfY < H * 0.7 && cam.y > -1) { const g = ctx.createLinearGradient(0, surfY, 0, surfY + 160); g.addColorStop(0, 'rgba(210,245,235,0.32)'); g.addColorStop(1, 'rgba(210,245,235,0)'); ctx.fillStyle = g; ctx.fillRect(0, Math.max(0, surfY), W, 160); }
     /* depth darkness */
     if (bot > 6) { const g = ctx.createRadialGradient(W / 2, H / 2, 120, W / 2, H / 2, 760); g.addColorStop(0, 'rgba(0,10,14,0)'); g.addColorStop(1, 'rgba(0,10,14,' + Math.min(0.75, (cam.y - 4) * 0.045) + ')'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
     /* marine snow */
@@ -605,20 +668,24 @@ const View = (() => {
   /* the shore at the left: black basalt rocks and the stone wall of the bulteok */
   function shore(t) {
     const x0 = sx(-1), surf = sy(0); if (x0 < -400) return;
-    ctx.fillStyle = pattern('basalt', '#6a7272', 1); ctx.beginPath(); ctx.moveTo(-10, H); ctx.lineTo(-10, surf - 60); ctx.lineTo(x0 - 220, surf - 70); ctx.quadraticCurveTo(x0 - 80, surf - 50, x0 - 30, surf - 10);
+    ctx.fillStyle = wpattern('basalt', '#7f8986', 1); ctx.beginPath(); ctx.moveTo(-10, H); ctx.lineTo(-10, surf - 60); ctx.lineTo(x0 - 220, surf - 70); ctx.quadraticCurveTo(x0 - 80, surf - 50, x0 - 30, surf - 10);
     ctx.lineTo(x0 + 10, surf + 20); ctx.quadraticCurveTo(x0 + 30, sy(2), x0 + 50, sy(2.6)); ctx.lineTo(x0 + 50, H); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = pattern('wall', '#8a8f86', 0.6); ctx.beginPath(); ctx.moveTo(x0 - 340, surf - 64); ctx.lineTo(x0 - 330, surf - 120); ctx.quadraticCurveTo(x0 - 250, surf - 150, x0 - 170, surf - 118); ctx.lineTo(x0 - 160, surf - 66); ctx.closePath(); ctx.fill();
+    { const g = ctx.createLinearGradient(0, surf - 80, 0, H); g.addColorStop(0, 'rgba(255,200,150,0.10)'); g.addColorStop(0.3, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(4,16,20,0.4)'); ctx.fillStyle = g; ctx.fill(); }
+    ctx.strokeStyle = 'rgba(255,205,160,0.35)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x0 - 220, surf - 70); ctx.quadraticCurveTo(x0 - 80, surf - 50, x0 - 30, surf - 10); ctx.stroke();
+    ctx.fillStyle = wpattern('wall', '#8a8f86', 0.6); ctx.beginPath(); ctx.moveTo(x0 - 340, surf - 64); ctx.lineTo(x0 - 330, surf - 120); ctx.quadraticCurveTo(x0 - 250, surf - 150, x0 - 170, surf - 118); ctx.lineTo(x0 - 160, surf - 66); ctx.closePath(); ctx.fill();
     ctx.fillStyle = 'rgba(255,170,90,' + (0.25 + 0.1 * Math.sin(t * 7)) + ')'; ctx.beginPath(); ctx.ellipse(x0 - 250, surf - 80, 14, 8, 0, 0, 7); ctx.fill();
     ctx.fillStyle = 'rgba(200,200,200,0.12)'; for (let i = 0; i < 3; i++) { const yy = surf - 120 - ((t * 20 + i * 30) % 90); ctx.beginPath(); ctx.arc(x0 - 250 + Math.sin(t + i) * 8, yy, 10 + i * 3, 0, 7); ctx.fill(); }
   }
   /* ---------- creatures ---------- */
+  let glow = null;
+  function glowSprite() { if (glow) return glow; const c = P.makeCanvas(64, 64), g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 3, 32, 32, 32); gr.addColorStop(0, 'rgba(243,227,176,0.3)'); gr.addColorStop(1, 'rgba(243,227,176,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return (glow = c); }
   function creature(c, t, near, opts) {
     const K = Rules.KINDS[c.kind], f = Rules.sizeFrac(c.kind, c.size), x = sx(c.wx), y = sy(c.d); if (x < -60 || x > W + 60 || y < -60 || y > H + 60) return;
     const s = 0.45 + 0.75 * f, ripe = Rules.ripe(c);
     ctx.save(); ctx.translate(x, y);
     /* a lump of rock under it */
     ctx.fillStyle = pattern('basalt', '#6c7c7a', 0.6); ctx.beginPath(); ctx.ellipse(0, 12, 26, 10, 0, 0, 7); ctx.fill();
-    if (ripe) { ctx.fillStyle = 'rgba(243,227,176,' + (0.12 + 0.06 * Math.sin(t * 3 + c.id)) + ')'; ctx.beginPath(); ctx.arc(0, 0, 30 * s + 6, 0, 7); ctx.fill(); }
+    if (ripe) { const r = 30 * s + 10; ctx.globalAlpha = 0.75 + 0.25 * Math.sin(t * 3 + c.id); ctx.drawImage(glowSprite(), -r, -r, r * 2, r * 2); ctx.globalAlpha = 1; }
     const anim = opts || {};
     if (c.kind === 'abalone') {
       const lift = (anim.lift || 0) * 6; ctx.fillStyle = '#c9b9a0'; ctx.beginPath(); ctx.ellipse(0, 4, 22 * s, 10 * s, 0, 0, 7); ctx.fill();
@@ -678,7 +745,7 @@ const View = (() => {
     const g = ctx.createRadialGradient(-6, -8, 2, 0, 0, 20); g.addColorStop(0, '#ffb07a'); g.addColorStop(1, C.tewak); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 16, 0, 7); ctx.fill();
     ctx.restore();
   }
-  return { C, F, PX, cam, sx, sy, floorAt, loadTex, pattern, text, width, wrap, rr, panel, paper, button, inkButton, world, creature, drawAt, diver, tewak, set ctx(v) { ctx = v; }, get ctx() { return ctx; } };
+  return { C, F, PX, cam, sx, sy, floorAt, setDiver, loadTex, pattern, text, width, wrap, rr, panel, paper, button, inkButton, world, creature, drawAt, diver, tewak, set ctx(v) { ctx = v; }, get ctx() { return ctx; } };
 })();
 
 /* Game: screens, the real-time dive, the evening at the co-op, the night on the reef. */
@@ -766,7 +833,7 @@ const Game = (() => {
     for (const b of day.bubbles) { b.y -= b.v * dt; b.x += Math.sin(G.t * 3 + b.r) * 0.2 * dt; } day.bubbles = day.bubbles.filter(b => b.y > 0);
     for (const k of day.ink) k.t -= dt; day.ink = day.ink.filter(k => k.t > 0);
     /* camera */
-    const tx = d.x + d.facing * 2.5, ty = d.under ? Math.max(-2.5, Math.min(18, d.y + 0.8)) : 1.2;
+    const tx = d.x + d.facing * 2.5, ty = d.under ? Math.max(-2.5, Math.min(18, d.y + 0.8, V.floorAt(d.x) - 2.2)) : Math.min(1.2, V.floorAt(d.x) - 4);
     V.cam.x += (tx - V.cam.x) * Math.min(1, dt * 3); V.cam.y += (ty - V.cam.y) * Math.min(1, dt * 3);
   }
   function tryDive() {
@@ -870,7 +937,7 @@ const Game = (() => {
   /* ---------- drawing ---------- */
   function drawDive() {
     const day = G.day, d = day.d, run = G.run, l = L(), near = !day.skill ? nearest(d) : day.skill.c;
-    V.world(G.t);
+    V.setDiver(d.under ? d.x : null, d.y); V.world(G.t);
     /* creatures */
     for (const c of run.reef.items) {
       const s = day.skill && day.skill.c === c ? day.skill : null;
@@ -960,7 +1027,7 @@ const Game = (() => {
   /* ---------- evening and night ---------- */
   function drawCoop() {
     const l = L(), run = G.run, lg = G.ledger, c = ctx();
-    V.cam.x = 2; V.cam.y = 0.6; V.world(G.t); c.fillStyle = 'rgba(30,18,12,0.45)'; c.fillRect(0, 0, W, H);
+    V.cam.x = 2; V.cam.y = 0.6; V.setDiver(null); V.world(G.t); c.fillStyle = 'rgba(30,18,12,0.45)'; c.fillRect(0, 0, W, H);
     V.paper(70, 50, 560, 620); V.text(l.coop, 100, 92, 30, C.paperInk, 'left', V.F.title, '700');
     V.text(l.haul, 100, 136, 15, '#6a5a48');
     const groups = {}; for (const it of lg.haul) { const g = groups[it.kind] || (groups[it.kind] = { n: 0, young: 0, v: 0 }); g.n++; if (!R.ripe(it)) g.young++; g.v += R.priceOf(it.kind, it.size); }
@@ -1008,7 +1075,7 @@ const Game = (() => {
   }
   function drawNight() {
     const l = L(), n = G.night, c = ctx();
-    V.cam.x = 40 + Math.sin(G.t * 0.1) * 10; V.cam.y = 8; V.world(G.t); c.fillStyle = 'rgba(2,8,16,0.72)'; c.fillRect(0, 0, W, H);
+    V.cam.x = 40 + Math.sin(G.t * 0.1) * 10; V.cam.y = 8; V.setDiver(null); V.world(G.t); c.fillStyle = 'rgba(2,8,16,0.72)'; c.fillRect(0, 0, W, H);
     /* drifting spawn */
     for (let i = 0; i < 60; i++) { const x = (i * 97 + G.t * 20) % W, y = H - ((i * 53 + G.t * (10 + i % 7)) % H); c.fillStyle = 'rgba(243,227,176,' + (0.2 + 0.3 * Math.sin(G.t * 2 + i)) + ')'; c.fillRect(x, y, 2, 2); }
     V.text(l.night, W / 2, 180, 40, C.cotton, 'center', V.F.title, '700');
@@ -1020,7 +1087,7 @@ const Game = (() => {
     V.button(W / 2 - 140, 560, 280, 52, over ? l.seasonOver : l.nextDay, hot, true);
   }
   function drawOver() {
-    const l = L(), o = G.over, c = ctx(); V.cam.x = 4; V.cam.y = 0.4; V.world(G.t); c.fillStyle = 'rgba(10,8,6,0.6)'; c.fillRect(0, 0, W, H);
+    const l = L(), o = G.over, c = ctx(); V.cam.x = 4; V.cam.y = 0.4; V.setDiver(null); V.world(G.t); c.fillStyle = 'rgba(10,8,6,0.6)'; c.fillRect(0, 0, W, H);
     V.text(l.seasonOver, W / 2, 200, 44, C.cotton, 'center', V.F.title, '700'); V.text(o.won ? l.won : l.broke, W / 2, 270, 20, o.won ? C.hi : C.red, 'center');
     V.text(l.stats(o.weeks, fmt(o.money)), W / 2, 320, 17, C.cotton, 'center');
     const rec = Save.data.stats.records, recs = R.KIND_IDS.filter(k => rec[k]).map(k => l.kinds[k] + ' ' + rec[k] + ' ' + l.unit[k]).join('   ·   '); if (recs) V.text(recs, W / 2, 360, 14, C.muted, 'center');
@@ -1028,7 +1095,7 @@ const Game = (() => {
     V.button(W / 2 - 290, 450, 280, 52, l.again, a, true); V.button(W / 2 + 10, 450, 280, 52, l.menu, b);
   }
   function drawTitle() {
-    const l = L(), c = ctx(); V.cam.x = 4 + Math.sin(G.t * 0.05) * 3; V.cam.y = 0.2; V.world(G.t);
+    const l = L(), c = ctx(); V.cam.x = 4 + Math.sin(G.t * 0.05) * 3; V.cam.y = 0.2; V.setDiver(null); V.world(G.t);
     V.tewak(V.sx(9), V.sy(0), G.t, 3);
     const grad = c.createLinearGradient(0, 0, 0, H); grad.addColorStop(0, 'rgba(10,14,18,0.55)'); grad.addColorStop(0.5, 'rgba(10,14,18,0.05)'); grad.addColorStop(1, 'rgba(10,14,18,0.6)'); c.fillStyle = grad; c.fillRect(0, 0, W, H);
     V.text(l.title, W / 2, 170, Save.data.lang === 'zh' ? 86 : 96, C.cotton, 'center', V.F.title, '700');
