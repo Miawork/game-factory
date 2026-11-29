@@ -323,7 +323,7 @@ const STRS = {
     boat: 'Press 1–5 or click a zone: the boat takes you there', rowTo: z => 'Rowed out to the ' + z, ripeLeft: (n, k) => n + ' ripe ' + k + ' left in this zone', nextOne: 'Tab: next one',
     boatShort: 'Boat', rowHere: 'The boat is already here.',
     keys: { surface: '↓ / S dive  ·  1–5 boat  ·  G field guide  ·  R go ashore  ·  Esc pause', under: 'E take  ·  Tab next target  ·  Q drop last  ·  Shift kick hard  ·  G field guide' },
-    guide: 'Field guide', guideSub: 'What lives on the reef, when it is ripe, and the knack of taking it.',
+    guide: 'Field guide', guideSub: 'What lives on the reef, when it is ripe, and the knack of taking it.', guideFound: (n, m) => 'Found ' + n + ' of ' + m, guideNew: k => 'New in the field guide: ' + k, unknown: '? ? ?', unknownBody: 'Not caught yet. Take one and it is written into the guide.',
     g: { lives: 'Lives', size: 'Size', worth: 'Price', knack: 'Knack', record: 'My biggest', none: 'Not caught yet', caught: n => n + ' sold so far', depth: (a, b) => a + '–' + b + ' m',
       sizeLine: (r, m, n) => 'Ripe at ' + r + ', up to ' + m + '. About ' + n + ' nights from newborn to ripe.', worthLine: (a, b) => 'Ripe ' + a + ' · full size ' + b },
     knackLong: {
@@ -377,7 +377,7 @@ const STRS = {
     boat: '按 1～5 或点一个区域，坐船过去', rowTo: z => '划到了' + z, ripeLeft: (n, k) => '这一区还剩 ' + n + ' 只成熟的' + k, nextOne: 'Tab 换一个',
     boatShort: '坐船', rowHere: '船已经在这儿了。',
     keys: { surface: '↓ / S 下潜  ·  1～5 坐船  ·  G 图鉴  ·  R 上岸  ·  Esc 暂停', under: 'E 采  ·  Tab 换目标  ·  Q 丢掉最后一样  ·  Shift 用力蹬  ·  G 图鉴' },
-    guide: '图鉴', guideSub: '礁石上住着什么、多大算成熟、怎么采。',
+    guide: '图鉴', guideSub: '礁石上住着什么、多大算成熟、怎么采。', guideFound: (n, m) => '已发现 ' + n + ' / ' + m, guideNew: k => '图鉴新增：' + k, unknown: '？？？', unknownBody: '还没采到过。采到一只，就会记进图鉴。',
     g: { lives: '住在', size: '大小', worth: '价钱', knack: '窍门', record: '我采过最大的', none: '还没采到过', caught: n => '累计卖出 ' + n + ' 只', depth: (a, b) => a + '～' + b + ' 米',
       sizeLine: (r, m, n) => r + ' 成熟，最大 ' + m + '。新生的大约 ' + n + ' 晚长成。', worthLine: (a, b) => '成熟 值 ' + a + ' · 最大 值 ' + b },
     knackLong: {
@@ -390,7 +390,7 @@ const STRS = {
 };
 
 const Save = (() => {
-  const blank = () => ({ v: 1, lang: Platform.lang(), vol: 0.8, seen: {}, stats: { seasons: 0, wins: 0, bestWeek: 0, records: {}, caught: {} }, run: null });
+  const blank = () => ({ v: 1, lang: Platform.lang(), vol: 0.8, seen: {}, stats: { seasons: 0, wins: 0, bestWeek: 0, records: {}, caught: {}, found: {}, unseen: false }, run: null });
   let data = blank();
   function load() {
     const raw = Platform.load(); if (!raw || raw.v !== 1) return data;
@@ -398,7 +398,7 @@ const Save = (() => {
     if (raw.lang === 'zh' || raw.lang === 'en') d.lang = raw.lang;
     if (typeof raw.vol === 'number' && raw.vol >= 0 && raw.vol <= 1) d.vol = raw.vol;
     if (raw.seen && typeof raw.seen === 'object') d.seen = raw.seen;
-    if (raw.stats && typeof raw.stats === 'object') { for (const k of ['seasons', 'wins', 'bestWeek']) if (raw.stats[k] >= 0) d.stats[k] = raw.stats[k] | 0; if (raw.stats.records && typeof raw.stats.records === 'object') d.stats.records = raw.stats.records; if (raw.stats.caught && typeof raw.stats.caught === 'object') d.stats.caught = raw.stats.caught; }
+    if (raw.stats && typeof raw.stats === 'object') { for (const k of ['seasons', 'wins', 'bestWeek']) if (raw.stats[k] >= 0) d.stats[k] = raw.stats[k] | 0; if (raw.stats.records && typeof raw.stats.records === 'object') d.stats.records = raw.stats.records; if (raw.stats.caught && typeof raw.stats.caught === 'object') d.stats.caught = raw.stats.caught; if (raw.stats.found && typeof raw.stats.found === 'object') d.stats.found = raw.stats.found; d.stats.unseen = raw.stats.unseen === true; }
     if (raw.run) d.run = raw.run;
     data = d; return data;
   }
@@ -927,7 +927,29 @@ const Game = (() => {
     A.setBreath(null); A.setDepth(0);
     if (u >= 1) { day.ride = null; boat.v = 0; d.x = r.dest; d.facing = 1; day.float.x = r.dest - 1.2; A.play('splash'); toast(L().rowTo(L().zones[r.zone])); }
   }
-  function openGuide() { G.guideBack = G.modal === 'pause' ? 'pause' : null; G.modal = 'guide'; }
+  function openGuide() { G.guideBack = G.modal === 'pause' ? 'pause' : null; G.modal = 'guide'; if (Save.data.stats.unseen) { Save.data.stats.unseen = false; Save.persist(); } }
+  /* a kind is in the guide once she has taken one (older saves: once one was sold) */
+  function known(k) { const st = Save.data.stats; if (!st.found) st.found = {}; return !!(st.found[k] || (st.records && st.records[k] > 0) || (st.caught && st.caught[k] > 0)); }
+  /* the guide button, top right: a little book, with a dot when something new was written in. Returns its left edge. */
+  function guideButton(y) {
+    const l = L(), c = ctx(), label = l.guide, w = V.width(label, 14, V.F.ui, '600') + 74, x = W - 16 - w, h = 36, hot = hit(x, y, w, h, openGuide);
+    c.fillStyle = hot ? 'rgba(232,105,42,0.9)' : 'rgba(8,20,26,0.62)'; V.rr(x, y, w, h, 10); c.fill(); c.strokeStyle = hot ? 'rgba(255,220,190,0.6)' : 'rgba(236,231,220,0.35)'; c.lineWidth = 1; c.stroke();
+    const bx = x + 22, by = y + h / 2, ink = hot ? '#1c120c' : C.cotton;
+    c.fillStyle = ink; c.beginPath(); c.moveTo(bx - 10, by - 7); c.quadraticCurveTo(bx - 5, by - 9, bx - 1, by - 6); c.lineTo(bx - 1, by + 8); c.quadraticCurveTo(bx - 5, by + 5, bx - 10, by + 7); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(bx + 10, by - 7); c.quadraticCurveTo(bx + 5, by - 9, bx + 1, by - 6); c.lineTo(bx + 1, by + 8); c.quadraticCurveTo(bx + 5, by + 5, bx + 10, by + 7); c.closePath(); c.fill();
+    V.text(label, x + 40, by + 1, 14, ink, 'left', V.F.ui, '600');
+    c.fillStyle = hot ? 'rgba(28,18,12,0.25)' : 'rgba(236,231,220,0.16)'; V.rr(x + w - 28, by - 9, 18, 18, 4); c.fill(); V.text('G', x + w - 19, by + 1, 11, ink, 'center', V.F.ui, '700');
+    if (Save.data.stats.unseen) { c.fillStyle = C.tewak; c.beginPath(); c.arc(x + w - 3, y + 3, 6, 0, 7); c.fill(); c.strokeStyle = '#0b1418'; c.lineWidth = 2; c.stroke(); }
+    return x;
+  }
+  /* dark shape of a kind she has not met yet (drawn once, off screen) */
+  const shapes = {};
+  function shape(k) {
+    if (shapes[k]) return shapes[k]; const cv = P.makeCanvas(240, 160), g = cv.getContext('2d'), old = V.ctx, K = R.KINDS[k], sc = k === 'weed' ? 0.95 : 1.35;
+    V.ctx = g; g.translate(120, k === 'weed' ? 134 : 110); g.scale(sc, sc); V.drawAt({ kind: k, size: K.max * 0.5, wx: 0, d: 0, id: 1 }, 0, 0); V.ctx = old;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#061a22'; g.fillRect(0, 0, 240, 160);
+    return (shapes[k] = cv);
+  }
   function tryDive() {
     const day = G.day, d = day.d, B = R.breathOf(G.run);
     if (day.divesLeft <= 0) { toast(L().tip.ashore); return; }
@@ -1023,6 +1045,7 @@ const Game = (() => {
     const run = G.run; run.reef.items = run.reef.items.filter(i => i !== c);
     G.day.d.carry.push({ id: c.id, kind: c.kind, size: c.size, zone: c.zone, x: c.x, d: c.d });
     G.day.skill = null; A.play('pick');
+    if (!known(c.kind)) { Save.data.stats.found[c.kind] = 1; Save.data.stats.unseen = true; Save.persist(); toast(L().guideNew(L().kinds[c.kind]), C.hi); }
     if (!R.ripe(c) && !seen('young')) { see('young'); toast(L().tip.young, C.hi); }
   }
 
@@ -1090,8 +1113,9 @@ const Game = (() => {
     const due = R.DUES[run.week], top = l.week(run.week + 1) + ' · ' + l.day(weekDay() + 1) + '   ' + l.owed(fmt(due), daysLeft()) + '   ' + l.money + ' ' + fmt(run.money);
     const tw = V.width(top, 15) + 40; V.panel(W / 2 - tw / 2, 16, tw, 36, 0.55); V.text(top, W / 2, 35, 15, C.cotton, 'center');
     /* top right: dives left as little floats */
-    V.panel(W - 230, 16, 214, 36, 0.55); V.text(l.dives, W - 218, 35, 13, C.muted);
-    for (let i = 0; i < R.DIVE_MIN; i++) { c.fillStyle = i < day.divesLeft ? C.tewak : 'rgba(255,255,255,0.15)'; c.beginPath(); c.arc(W - 120 + i * 15, 34, 6, 0, 7); c.fill(); }
+    const gbx = guideButton(16), dx0 = gbx - 8 - 214;
+    V.panel(dx0, 16, 214, 36, 0.55); V.text(l.dives, dx0 + 12, 35, 13, C.muted);
+    for (let i = 0; i < R.DIVE_MIN; i++) { c.fillStyle = i < day.divesLeft ? C.tewak : 'rgba(255,255,255,0.15)'; c.beginPath(); c.arc(dx0 + 110 + i * 15, 34, 6, 0, 7); c.fill(); }
     /* right edge: depth scale with the zones */
     const gx = W - 40, gy0 = 80, gh = 470; c.fillStyle = 'rgba(8,20,26,0.45)'; V.rr(gx - 12, gy0 - 10, 30, gh + 20, 8); c.fill();
     R.ZONES.forEach((z, i) => { const y0 = gy0 + z.d0 / 22 * gh, y1 = gy0 + z.d1 / 22 * gh; c.fillStyle = i % 2 ? 'rgba(159,211,198,0.18)' : 'rgba(159,211,198,0.08)'; c.fillRect(gx - 6, y0, 18, y1 - y0); V.text(l.zones[i], gx - 18, (y0 + y1) / 2, 11, C.muted, 'right'); });
@@ -1141,7 +1165,7 @@ const Game = (() => {
     const l = L(), run = G.run, lg = G.ledger, c = ctx();
     V.cam.x = 2; V.cam.y = 0.6; V.setDiver(null); V.world(G.t); c.fillStyle = 'rgba(30,18,12,0.45)'; c.fillRect(0, 0, W, H);
     V.paper(70, 50, 560, 620); V.text(l.coop, 100, 92, 30, C.paperInk, 'left', V.F.title, '700');
-    { const gh = hit(506, 74, 104, 34, openGuide); V.inkButton(506, 74, 104, 34, l.guide + ' (G)', gh); }
+    guideButton(8);
     V.text(l.haul, 100, 136, 15, '#6a5a48');
     const groups = {}; for (const it of lg.haul) { const g = groups[it.kind] || (groups[it.kind] = { n: 0, young: 0, v: 0 }); g.n++; if (!R.ripe(it)) g.young++; g.v += R.priceOf(it.kind, it.size); }
     let y = 172; if (!lg.haul.length) V.text(lg.blackout ? l.blackout.split(/[.。]/)[0] : l.none, 100, y, 16, C.paperInk);
@@ -1217,6 +1241,7 @@ const Game = (() => {
     items.push([l.newSeason, () => newSeason()], [l.guide, openGuide], [l.how, () => { G.modal = 'how'; G.howPage = 0; }], [l.settings, () => { G.modal = 'settings'; }]);
     items.forEach(([t, fn], i) => { const y = 330 + i * 62, hot = hit(W / 2 - 150, y, 300, 48, fn); V.button(W / 2 - 150, y, 300, 48, t, hot, i === 0); });
     V.text(l.version, W - 20, H - 20, 12, C.muted, 'right');
+    guideButton(16);
   }
   function drawModal() {
     const l = L(), c = ctx(); c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(0, 0, W, H); G.hits = [];
@@ -1242,14 +1267,22 @@ const Game = (() => {
     } else if (G.modal === 'guide') {
       const rec = Save.data.stats.records || {}, cnt = Save.data.stats.caught || {}, num = v => (v % 1 ? v.toFixed(1) : String(v));
       V.panel(60, 34, 1160, 652, 0.97); V.text(l.guide, 96, 76, 32, C.cotton, 'left', V.F.title, '700'); V.text(l.guideSub, 96, 108, 14, C.muted);
+      V.text(l.guideFound(R.KIND_IDS.filter(known).length, R.KIND_IDS.length), 96 + V.width(l.guide, 32, V.F.title, '700') + 18, 80, 14, C.hi);
       const ch = hit(1090, 56, 106, 38, () => { G.modal = G.guideBack || null; }); V.button(1090, 56, 106, 38, l.close, ch, true); V.text('G / Esc', 1076, 76, 12, C.muted, 'right');
       R.KIND_IDS.forEach((k, i) => {
         const K = R.KINDS[k], x = 84 + i * 224, y = 132, w = 212, h = 536, u = l.unit[k];
         c.fillStyle = 'rgba(236,231,220,0.06)'; V.rr(x, y, w, h, 10); c.fill(); c.strokeStyle = 'rgba(236,231,220,0.16)'; c.lineWidth = 1; c.stroke();
         const g = c.createLinearGradient(0, y + 10, 0, y + 130); g.addColorStop(0, '#2a7f80'); g.addColorStop(1, '#0f3b47'); c.fillStyle = g; V.rr(x + 10, y + 10, w - 20, 120, 8); c.fill();
+        const fs = Save.data.lang === 'zh' ? 14 : 12.5;
+        if (!known(k)) {
+          c.save(); V.rr(x + 10, y + 10, w - 20, 120, 8); c.clip(); c.fillStyle = 'rgba(4,16,22,0.45)'; c.fillRect(x + 10, y + 10, w - 20, 120); c.drawImage(shape(k), x + w / 2 - 120, y - 22); c.restore();
+          V.text('?', x + w / 2, y + 72, 64, 'rgba(236,231,220,0.9)', 'center', V.F.title, '700');
+          V.text(l.unknown, x + 14, y + 153, 20, C.muted, 'left', V.F.ui, '600');
+          let uy = y + 184; for (const ln of V.wrap(l.unknownBody, fs, w - 34)) { V.text(ln, x + 14, uy, fs, C.muted); uy += fs + 5; }
+          return;
+        }
         const sc = k === 'weed' ? 0.95 : 1.35; c.save(); V.rr(x + 10, y + 10, w - 20, 120, 8); c.clip(); c.translate(x + w / 2, y + (k === 'weed' ? 112 : 88)); c.scale(sc, sc); V.drawAt({ kind: k, size: K.max * 0.95, wx: 0, d: 0, id: 1 }, 0, 0); c.restore();
         V.text(l.kinds[k], x + 14, y + 153, 20, C.cotton, 'left', V.F.ui, '600');
-        const fs = Save.data.lang === 'zh' ? 14 : 12.5;
         let ty = y + 180; const row = (label, body, col) => { V.text(label, x + 14, ty, 11, C.muted); ty += 17; for (const ln of V.wrap(body, fs, w - 34)) { V.text(ln, x + 14, ty, fs, col || C.cotton); ty += fs + 5; } ty += 7; };
         const zs = K.zone, d0 = R.ZONES[zs[0]].d0, d1 = R.ZONES[zs[zs.length - 1]].d1;
         row(l.g.lives, zs.map(z => l.zones[z]).join(Save.data.lang === 'zh' ? '、' : ', ') + ' · ' + l.g.depth(d0, d1));
@@ -1312,7 +1345,7 @@ const Game = (() => {
     P.onPointer(onDown, p => { G.mouse = p; }, () => {}, () => {});
     P.onKey(onKey);
     P.onHide(() => { if (G.screen === 'dive' && !G.modal) G.modal = 'pause'; });
-    if (typeof DEBUG_BUILD !== 'undefined' && DEBUG_BUILD) window.__g = { G, R, Save, A, V, place, rowTo, inReach, openGuide, zoneOf, newSeason, startDay, endDay, sleep, take, startSkill, nearest, client: (x, y) => ({ x: P.ox + x * P.scale, y: P.oy + y * P.scale }) };
+    if (typeof DEBUG_BUILD !== 'undefined' && DEBUG_BUILD) window.__g = { G, R, Save, A, V, place, rowTo, inReach, openGuide, zoneOf, known, newSeason, startDay, endDay, sleep, take, startSkill, nearest, client: (x, y) => ({ x: P.ox + x * P.scale, y: P.oy + y * P.scale }) };
     P.frame(frame);
   }
   return { boot };
