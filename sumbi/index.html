@@ -1376,7 +1376,7 @@ const Game = (() => {
         .forEach(([t, fn], i) => { const y = 228 + i * 68, hot = hit(W / 2 - 140, y, 280, 50, fn); V.button(W / 2 - 140, y, 280, 50, t, hot, i === 0); });
     } else if (G.modal === 'guide') {
       const rec = Save.data.stats.records || {}, cnt = Save.data.stats.caught || {}, num = v => (v % 1 ? v.toFixed(1) : String(v));
-      V.panel(60, 34, 1160, 652, 0.97); V.text(l.guide, 96, 76, 32, C.cotton, 'left', V.F.title, '700'); V.text(l.guideSub, 96, 108, 14, C.muted);
+      V.panel(60, 34, 1160, 652, 0.97); V.text(l.guide, 96, 76, 32, C.cotton, 'left', V.F.title, '700');
       V.text(l.guideFound(R.KIND_IDS.filter(known).length, R.KIND_IDS.length), 96 + V.width(l.guide, 32, V.F.title, '700') + 18, 80, 14, C.hi);
       const ch = hit(1090, 56, 106, 38, () => { G.modal = G.guideBack || null; }); V.button(1090, 56, 106, 38, l.close, ch, true); V.text('G / Esc', 1076, 76, 12, C.muted, 'right');
       R.KIND_IDS.forEach((k, i) => {
@@ -1388,7 +1388,6 @@ const Game = (() => {
           c.save(); V.rr(x + 10, y + 10, w - 20, 120, 8); c.clip(); c.fillStyle = 'rgba(4,16,22,0.45)'; c.fillRect(x + 10, y + 10, w - 20, 120); c.drawImage(shape(k), x + w / 2 - 120, y - 22); c.restore();
           V.text('?', x + w / 2, y + 72, 64, 'rgba(236,231,220,0.9)', 'center', V.F.title, '700');
           V.text(l.unknown, x + 14, y + 153, 20, C.muted, 'left', V.F.ui, '600');
-          let uy = y + 184; for (const ln of V.wrap(l.unknownBody, fs, w - 34)) { V.text(ln, x + 14, uy, fs, C.muted); uy += fs + 5; }
           return;
         }
         const sc = k === 'weed' ? 0.95 : 1.35; c.save(); V.rr(x + 10, y + 10, w - 20, 120, 8); c.clip(); c.translate(x + w / 2, y + (k === 'weed' ? 112 : 88)); c.scale(sc, sc); V.drawAt({ kind: k, size: K.max * 0.95, wx: 0, d: 0, id: 1 }, 0, 0); c.restore();
