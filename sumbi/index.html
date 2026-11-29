@@ -296,7 +296,7 @@ const STRS = {
     tip: {
       dive: 'S or ↓ to dive. Your breath starts when you go under.', move: 'Arrows or WASD to swim. Shift kicks hard but burns breath.',
       take: 'E to take', float: 'Swim back to your orange float to put the catch in the net.', low: 'Breath low. Swim up!', heavy: 'Heavy net: you sink. Q drops the last catch.',
-      ashore: 'R to go ashore and end the day.', young: 'Small ones are worth little. Left alone they grow, and once ripe they spawn at night.'
+      ashore: 'R to go ashore and end the day.', boat: 'Too far to swim? Press 1–5, or click a zone at the top: the boat takes you there.', young: 'Small ones are worth little. Left alone they grow, and once ripe they spawn at night.'
     },
     skill: { weed: 'Hold E to cut', sora: 'E to pick', urchin: 'E when the spines open', abalone: 'E when the shell lifts', octopus: 'Press the arrow' },
     sting: 'Stung!', clamp: 'It clamped down', escaped: 'It got away', got: 'Got it',
@@ -309,17 +309,29 @@ const STRS = {
     weekPaid: (w, n) => 'Week ' + w + ' paid: ' + n + '.', broke: 'You could not pay. The season is over.', won: 'You paid every week. The season is done.',
     seasonOver: 'Season over', stats: (w, m) => 'Weeks paid: ' + w + ' · Money left: ' + m, again: 'New season', menu: 'Title',
     lang: 'Language', vol: 'Volume', clear: 'Clear progress', cleared: 'Progress cleared', on: 'On', off: 'Off',
-    controls: 'Swim: arrows / WASD · Kick: Shift · Take: E · Next target: Tab · Drop: Q · Boat: 1–5 · Ashore: R · Pause: Esc · Pad: A take, B drop, Y ashore, Start pause',
+    controls: 'Swim: arrows / WASD · Kick: Shift · Take: E · Next target: Tab · Drop: Q · Boat: 1–5 · Field guide: G · Ashore: R · Pause: Esc · Pad: A take, B drop, X next target, Y ashore, LB boat to the next zone, RB field guide, Start pause',
     credits: 'Textures: ambientCG (CC0). Fonts: Cormorant Garamond, Work Sans (OFL). Sound: synthesized.',
     howPages: [
       ['One breath', 'You are a haenyeo, a Jeju diver, in the 1960s. You dive without air tanks: each dive is one breath. If it runs out under water you black out and lose that dive\'s catch.'],
       ['Weight', 'Going down is easy: below about 8 m you sink. Coming up is the hard part, and every catch in your net makes you heavier. Q drops the last one.'],
       ['Each catch has a knack', 'Cut seaweed by holding E. Pick shells. Take urchins when their spines open. Slip the hook under an abalone when its shell lifts. Wrestle an octopus by pressing the arrow it shows.'],
       ['The reef remembers', 'There is one reef for the whole season. Small ones are worth little; left alone, they grow, and ripe ones spawn at night. Take everything and the reef is empty by week three.'],
+      ['The boat and the field guide', 'At the surface, press 1 to 5 or click a zone in the strip at the top, and the boatman rows you there. Press G at any time for the field guide: where each catch lives, when it is ripe, and its knack.'],
       ['Pay the week', 'Sell at the co-op each evening. Every Saturday the family owes money, more each week. Spend the rest on gear, or on young ones from the hatchery to restock the reef.']
     ],
     pause: 'Paused', resume: 'Resume', quit: 'Save and quit', nextDay: 'Next day',
-    boat: 'Boat: click a zone or press 1–5 to row there', rowTo: z => 'Rowed out to the ' + z, ripeLeft: (n, k) => n + ' ripe ' + k + ' left in this zone', next: 'Tab: next one'
+    boat: 'Press 1–5 or click a zone: the boat takes you there', rowTo: z => 'Rowed out to the ' + z, ripeLeft: (n, k) => n + ' ripe ' + k + ' left in this zone', nextOne: 'Tab: next one',
+    boatShort: 'Boat', rowHere: 'The boat is already here.',
+    keys: { surface: '↓ / S dive  ·  1–5 boat  ·  G field guide  ·  R go ashore  ·  Esc pause', under: 'E take  ·  Tab next target  ·  Q drop last  ·  Shift kick hard  ·  G field guide' },
+    guide: 'Field guide', guideSub: 'What lives on the reef, when it is ripe, and the knack of taking it.',
+    g: { lives: 'Lives', size: 'Size', worth: 'Price', knack: 'Knack', record: 'My biggest', none: 'Not caught yet', caught: n => n + ' sold so far', depth: (a, b) => a + '–' + b + ' m',
+      sizeLine: (r, m, n) => 'Ripe at ' + r + ', up to ' + m + '. About ' + n + ' nights from newborn to ripe.', worthLine: (a, b) => 'Ripe ' + a + ' · full size ' + b },
+    knackLong: {
+      weed: 'Hold E until it is cut, about a second.', sora: 'Press E once; she picks it up in about half a second.',
+      urchin: 'Press E while the spines are wide open. Too early and it stings: 4 seconds of breath gone.',
+      abalone: 'Press E while the shell is lifted to slip the hook under. Bigger ones take more goes (2 to 4 with the iron hook). Miss and it clamps: 2.5 seconds of breath, and a wait.',
+      octopus: 'Press the arrow it shows, 3 to 5 times with the iron hook, about a second each. A wrong key or too slow, and it inks and moves a few metres away.'
+    }
   },
   zh: {
     title: '一口气', sub: '一片礁石，一整季，一次一口气。', version: '试玩版 · 第 1 版',
@@ -338,7 +350,7 @@ const STRS = {
     tip: {
       dive: '按 S 或 ↓ 下潜。一下水，这口气就开始用了。', move: '方向键或 WASD 游动。按住 Shift 用力蹬，更快但更费气。',
       take: '按 E 采', float: '游回橙色浮球，把收获放进网兜。', low: '气快没了，往上游！', heavy: '网兜太重会往下沉。按 Q 丢掉最后采的那样。',
-      ashore: '按 R 上岸，结束今天。', young: '小的不值钱。留着它会长大，长成以后夜里会繁殖。'
+      ashore: '按 R 上岸，结束今天。', boat: '太远不想游？按 1～5，或点上面的区域：船会送你过去。', young: '小的不值钱。留着它会长大，长成以后夜里会繁殖。'
     },
     skill: { weed: '按住 E 割', sora: '按 E 捡', urchin: '刺张开时按 E', abalone: '壳抬起时按 E', octopus: '按它提示的方向键' },
     sting: '被扎了！', clamp: '它吸紧了', escaped: '它跑了', got: '到手',
@@ -351,22 +363,34 @@ const STRS = {
     weekPaid: (w, n) => '第 ' + w + ' 周交了 ' + n + '。', broke: '交不出钱，这一季结束了。', won: '每周都交上了，这一季圆满结束。',
     seasonOver: '这一季结束', stats: (w, m) => '交上的周数：' + w + ' · 剩下的钱：' + m, again: '再来一季', menu: '回标题',
     lang: '语言', vol: '音量', clear: '清除进度', cleared: '进度已清除', on: '开', off: '关',
-    controls: '游动：方向键 / WASD · 用力蹬：Shift · 采：E · 换目标：Tab · 丢：Q · 坐船：1～5 · 上岸：R · 暂停：Esc · 手柄：A 采、B 丢、Y 上岸、Start 暂停',
+    controls: '游动：方向键 / WASD · 用力蹬：Shift · 采：E · 换目标：Tab · 丢：Q · 坐船：1～5 · 图鉴：G · 上岸：R · 暂停：Esc · 手柄：A 采、B 丢、X 换目标、Y 上岸、LB 坐船去下一区、RB 图鉴、Start 暂停',
     credits: '材质：ambientCG（CC0）。字体：Cormorant Garamond、Work Sans（OFL）。声音：程序合成。',
     howPages: [
       ['一口气', '你是 1960 年代济州岛的海女。不背气瓶，一次下潜就是一口气。在水下把气用完会晕过去，这一潜的收获就丢了。'],
       ['重量', '下潜容易：大约 8 米以下人会自己往下沉。难的是上来，网兜里每多一样东西就更重。按 Q 丢掉最后采的那样。'],
       ['每样收获有各自的窍门', '裙带菜按住 E 割；海螺直接捡；海胆要等刺张开再拿；鲍鱼要趁壳抬起的瞬间把钩子插进去；章鱼要按它提示的方向键跟它较劲。'],
       ['礁石记得你', '整季只有这一片礁石。小的不值钱，留着它会长大，成熟的夜里会繁殖。见什么拿什么，第三周礁石就空了。'],
+      ['坐船和图鉴', '在水面上按 1～5，或点屏幕上方礁石条里的区域，船夫会把你划过去。随时按 G 打开图鉴：每样收获住在哪、多大算成熟、怎么采。'],
       ['每周交钱', '每天傍晚在合作社卖货。每周六家里要交一笔钱，一周比一周多。剩下的钱可以买装备，也可以买育苗场的幼苗补种礁石。']
     ],
     pause: '暂停', resume: '继续', quit: '保存并退出', nextDay: '下一天',
-    boat: '坐船：点一个区域或按 1～5 划过去', rowTo: z => '划到了' + z, ripeLeft: (n, k) => '这一区还剩 ' + n + ' 只成熟的' + k, next: 'Tab 换一个'
+    boat: '按 1～5 或点一个区域，坐船过去', rowTo: z => '划到了' + z, ripeLeft: (n, k) => '这一区还剩 ' + n + ' 只成熟的' + k, nextOne: 'Tab 换一个',
+    boatShort: '坐船', rowHere: '船已经在这儿了。',
+    keys: { surface: '↓ / S 下潜  ·  1～5 坐船  ·  G 图鉴  ·  R 上岸  ·  Esc 暂停', under: 'E 采  ·  Tab 换目标  ·  Q 丢掉最后一样  ·  Shift 用力蹬  ·  G 图鉴' },
+    guide: '图鉴', guideSub: '礁石上住着什么、多大算成熟、怎么采。',
+    g: { lives: '住在', size: '大小', worth: '价钱', knack: '窍门', record: '我采过最大的', none: '还没采到过', caught: n => '累计卖出 ' + n + ' 只', depth: (a, b) => a + '～' + b + ' 米',
+      sizeLine: (r, m, n) => r + ' 成熟，最大 ' + m + '。新生的大约 ' + n + ' 晚长成。', worthLine: (a, b) => '成熟 值 ' + a + ' · 最大 值 ' + b },
+    knackLong: {
+      weed: '按住 E 割，大约一秒割下来。', sora: '按一下 E，半秒左右就捡起来。',
+      urchin: '等刺张到最开时按 E。按早了会被扎，扣 4 秒气。',
+      abalone: '趁壳抬起时按 E 把钩子插进去。越大要撬越多下（铁钩 2～4 下）。按错它会吸紧，扣 2.5 秒气，还得再等。',
+      octopus: '按它亮出的方向键，铁钩要连对 3～5 次，每次大约一秒。按错或太慢，它就喷墨逃到几米外。'
+    }
   }
 };
 
 const Save = (() => {
-  const blank = () => ({ v: 1, lang: Platform.lang(), vol: 0.8, seen: {}, stats: { seasons: 0, wins: 0, bestWeek: 0, records: {} }, run: null });
+  const blank = () => ({ v: 1, lang: Platform.lang(), vol: 0.8, seen: {}, stats: { seasons: 0, wins: 0, bestWeek: 0, records: {}, caught: {} }, run: null });
   let data = blank();
   function load() {
     const raw = Platform.load(); if (!raw || raw.v !== 1) return data;
@@ -374,7 +398,7 @@ const Save = (() => {
     if (raw.lang === 'zh' || raw.lang === 'en') d.lang = raw.lang;
     if (typeof raw.vol === 'number' && raw.vol >= 0 && raw.vol <= 1) d.vol = raw.vol;
     if (raw.seen && typeof raw.seen === 'object') d.seen = raw.seen;
-    if (raw.stats && typeof raw.stats === 'object') { for (const k of ['seasons', 'wins', 'bestWeek']) if (raw.stats[k] >= 0) d.stats[k] = raw.stats[k] | 0; if (raw.stats.records && typeof raw.stats.records === 'object') d.stats.records = raw.stats.records; }
+    if (raw.stats && typeof raw.stats === 'object') { for (const k of ['seasons', 'wins', 'bestWeek']) if (raw.stats[k] >= 0) d.stats[k] = raw.stats[k] | 0; if (raw.stats.records && typeof raw.stats.records === 'object') d.stats.records = raw.stats.records; if (raw.stats.caught && typeof raw.stats.caught === 'object') d.stats.caught = raw.stats.caught; }
     if (raw.run) d.run = raw.run;
     data = d; return data;
   }
@@ -438,6 +462,7 @@ const Audio = (() => {
     ink: () => burst('lowpass', 900, 0.7, 0.6, 0.35, 0, 200),
     grab: () => { tone('sine', 180, 120, 0.15, 0.35); burst('bandpass', 700, 2, 0.12, 0.2); },
     drop: () => tone('sine', 400, 200, 0.2, 0.15),
+    oar: () => { burst('bandpass', 420, 0.8, 0.32, 0.26, 0, 900); tone('triangle', 190, 150, 0.12, 0.05); },
     net: () => { burst('bandpass', 600, 4, 0.25, 0.2); tone('triangle', 660, 660, 0.1, 0.06, 0.1); },
     coin: () => { tone('sine', 1320, 0, 0.18, 0.12); tone('sine', 1760, 0, 0.25, 0.1, 0.08); },
     /* stand-in for the sumbisori whistle: a thin glide with breath noise (to be replaced by a recording) */
@@ -534,7 +559,7 @@ const View = (() => {
   function width(s, size, font, weight) { ctx.font = (weight || '500') + ' ' + size + 'px ' + (font || F.ui); return ctx.measureText(s).width; }
   function wrap(s, size, w, font) {
     ctx.font = '500 ' + size + 'px ' + (font || F.ui); const cjk = /[㐀-鿿]/.test(s), words = cjk ? Array.from(s) : s.split(' '), out = []; let line = '';
-    for (const wd of words) { const t = line ? (cjk ? line + wd : line + ' ' + wd) : wd; if (line && !/^[，。、；：！？）」%]/.test(wd) && ctx.measureText(t).width > w) { out.push(line); line = wd; } else line = t; }
+    for (const wd of words) { const t = line ? (cjk ? line + wd : line + ' ' + wd) : wd; if (line && !/^[，。、；：！？）」%]/.test(wd) && ctx.measureText(t).width > w) { out.push(line); line = cjk && wd === ' ' ? '' : wd; } else line = t; }
     if (line) out.push(line); return out;
   }
   function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
@@ -748,7 +773,35 @@ const View = (() => {
     const g = ctx.createRadialGradient(-6, -8, 2, 0, 0, 20); g.addColorStop(0, '#ffb07a'); g.addColorStop(1, C.tewak); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 16, 0, 7); ctx.fill();
     ctx.restore();
   }
-  return { C, F, PX, cam, sx, sy, floorAt, setDiver, loadTex, pattern, text, width, wrap, rr, panel, paper, button, inkButton, world, creature, drawAt, diver, tewak, set ctx(v) { ctx = v; }, get ctx() { return ctx; } };
+  /* The co-op's rowing boat: the boatman sculls at the stern; the diver sits amidships while she is being rowed out. Bow toward +x, flipped by dir. */
+  function boat(x, y, t, o) {
+    const dir = o.dir || 1, sw = Math.sin(o.phase || 0), sp = Math.min(1, Math.abs(o.v || 0) / 30);
+    ctx.save(); ctx.translate(x, y + Math.sin(t * 1.4 + 1) * 2.5 - sp * 2); ctx.scale(dir, 1); ctx.rotate(-sp * 0.07);
+    /* oar behind the hull */
+    ctx.strokeStyle = '#9a7b55'; ctx.lineCap = 'round'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-46 + sw * 5, -30); ctx.lineTo(-86 - sw * 8, 14); ctx.stroke();
+    ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(-80 - sw * 7, 6); ctx.lineTo(-86 - sw * 8, 14); ctx.stroke();
+    /* the diver, seated, facing the bow */
+    if (o.rider != null) { const body = o.rider >= 1 ? '#1d1f22' : C.cotton;
+      ctx.fillStyle = body; rr(-4, -38, 16, 28, 6); ctx.fill(); ctx.strokeStyle = body; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(8, -28); ctx.lineTo(20, -18); ctx.stroke();
+      ctx.fillStyle = o.rider >= 1 ? '#151618' : '#2a2a2a'; ctx.beginPath(); ctx.arc(5, -45, 8, 0, 7); ctx.fill();
+      ctx.fillStyle = '#d8b89a'; ctx.beginPath(); ctx.arc(8, -43, 4.5, -1, 1.7); ctx.fill();
+      ctx.fillStyle = 'rgba(180,220,230,0.9)'; ctx.strokeStyle = '#888'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(8, -48, 3.2, 0, 7); ctx.fill(); ctx.stroke(); }
+    /* the boatman at the stern, in a brimmed hat */
+    ctx.fillStyle = '#34404e'; rr(-54, -40, 17, 30, 6); ctx.fill();
+    ctx.strokeStyle = '#34404e'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-46, -32); ctx.lineTo(-45 + sw * 5, -29); ctx.stroke();
+    ctx.fillStyle = '#d8b89a'; ctx.beginPath(); ctx.arc(-45, -46, 6, 0, 7); ctx.fill();
+    ctx.fillStyle = '#cbb37c'; ctx.beginPath(); ctx.ellipse(-45, -50, 13, 3.6, 0, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(-45, -53, 6, 4, 0, Math.PI, 0); ctx.fill();
+    /* hull */
+    const hull = () => { ctx.beginPath(); ctx.moveTo(-68, -13); ctx.lineTo(58, -13); ctx.quadraticCurveTo(76, -15, 84, -26); ctx.quadraticCurveTo(78, 6, 52, 10); ctx.lineTo(-56, 10); ctx.quadraticCurveTo(-69, 6, -68, -13); ctx.closePath(); };
+    ctx.fillStyle = '#5b4332'; hull(); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.28)'; ctx.lineWidth = 1; for (const yy of [-6, 1]) { ctx.beginPath(); ctx.moveTo(-66, yy); ctx.lineTo(70, yy - 2); ctx.stroke(); }
+    ctx.strokeStyle = '#8f6f4d'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-68, -13); ctx.lineTo(58, -13); ctx.quadraticCurveTo(76, -15, 84, -26); ctx.stroke();
+    ctx.fillStyle = '#a58a5c'; rr(34, -22, 16, 9, 3); ctx.fill();
+    /* the part under water, seen through it */
+    ctx.save(); hull(); ctx.clip(); ctx.fillStyle = 'rgba(47,140,138,0.5)'; ctx.fillRect(-72, 2, 160, 12); ctx.restore();
+    ctx.restore();
+  }
+  return { C, F, PX, cam, sx, sy, floorAt, setDiver, boat, loadTex, pattern, text, width, wrap, rr, panel, paper, button, inkButton, world, creature, drawAt, diver, tewak, set ctx(v) { ctx = v; }, get ctx() { return ctx; } };
 })();
 
 /* Game: screens, the real-time dive, the evening at the co-op, the night on the reef. */
@@ -782,8 +835,8 @@ const Game = (() => {
     Save.persist(run);
     G.day = {
       divesLeft: R.DIVE_MIN, haul: [], blackout: false, done: false,
-      d: { x: 4, y: 0, vx: 0, vy: 0, facing: 1, kick: 0, breath: R.breathOf(run), under: false, carry: [], sprint: false, ang: 0 },
-      float: { x: 5 }, skill: null, ink: [], bubbles: [], fade: 0, startMoney: run.money
+      d: { x: 6.5, y: 0, vx: 0, vy: 0, facing: 1, kick: 0, breath: R.breathOf(run), under: false, carry: [], sprint: false, ang: 0 },
+      float: { x: 5.3 }, boat: { x: 2.6, v: 0, dir: 1, phase: 0 }, ride: null, wake: [], skill: null, ink: [], bubbles: [], fade: 0, startMoney: run.money
     };
     G.screen = 'dive'; G.modal = null;
     V.cam.x = 6; V.cam.y = 1.5;
@@ -812,7 +865,8 @@ const Game = (() => {
     d.kick += dt * (Math.hypot(d.vx, d.vy) * 4 + 1.5);
     /* the skill in progress holds the diver still */
     if (day.skill) { updateSkill(dt, inp); d.vx *= Math.exp(-6 * dt); d.vy *= Math.exp(-6 * dt); d.breath -= dt; }
-    if (!d.under) {
+    if (!d.under && day.ride) updateRide(dt, B);
+    else if (!d.under) {
       d.breath = Math.min(B, d.breath + B * dt / 2.4);
       d.vx += inp.ax * 3 * dt; d.vx *= Math.exp(-2.2 * dt); d.x += d.vx * dt; d.y = 0; d.vy = 0;
       if (Math.abs(inp.ax) > 0.1) d.facing = Math.sign(inp.ax);
@@ -843,14 +897,37 @@ const Game = (() => {
     }
     for (const b of day.bubbles) { b.y -= b.v * dt; b.x += Math.sin(G.t * 3 + b.r) * 0.2 * dt; } day.bubbles = day.bubbles.filter(b => b.y > 0);
     for (const k of day.ink) k.t -= dt; day.ink = day.ink.filter(k => k.t > 0);
+    /* the boat keeps near her at the surface and waits where it is while she is under */
+    const boat = day.boat;
+    if (!day.ride) { boat.v = 0; if (!d.under) { const dx = Math.max(2.6, d.x - 4.2) - boat.x; if (Math.abs(dx) > 1.2) { boat.v = Math.sign(dx) * Math.min(3.2, Math.abs(dx) * 2); boat.x += boat.v * dt; boat.dir = Math.sign(dx); } } }
+    boat.phase += dt * (day.ride ? 9 : Math.abs(boat.v) > 0.2 ? 5 : 0.7);
+    for (const w of day.wake) w.t -= dt * 0.9; day.wake = day.wake.filter(w => w.t > 0);
     /* camera */
     const tx = d.x + d.facing * 2.5, ty = d.under ? Math.max(-2.5, Math.min(18, d.y + 0.8, V.floorAt(d.x) - 2.2)) : Math.min(1.2, V.floorAt(d.x) - 4);
-    V.cam.x += (tx - V.cam.x) * Math.min(1, dt * 3); V.cam.y += (ty - V.cam.y) * Math.min(1, dt * 3);
+    V.cam.x += (tx - V.cam.x) * Math.min(1, dt * (day.ride ? 14 : 3)); V.cam.y += (ty - V.cam.y) * Math.min(1, dt * 3);
   }
+  const zoneOf = x => { let z = 0; while (z < R.ZONES.length - 1 && x >= R.ZX[z + 1]) z++; return z; };
+  /* The boat: she climbs in and the boatman rows her to the middle of that zone. Quick, but a ride you can see. */
   function rowTo(z) {
-    const day = G.day, d = day.d; if (!day || d.under || day.done || day.fade > 0 || z < 0 || z >= R.ZONES.length) return;
-    const x = R.ZX[z] + R.ZONES[z].width / 2; d.x = x; d.vx = 0; day.float.x = x - 1.2; V.cam.x = x; A.play('splash'); toast(L().rowTo(L().zones[z])); see('boat');
+    const day = G.day; if (!day || G.screen !== 'dive') return; const d = day.d, boat = day.boat;
+    if (d.under || day.done || day.fade > 0 || day.ride || !(z >= 0 && z < R.ZONES.length)) return;
+    const dest = R.ZX[z] + R.ZONES[z].width / 2; if (Math.abs(dest - d.x) < 2) { toast(L().rowHere); return; }
+    if (Math.abs(boat.x - d.x) > 7) boat.x = Math.max(2.6, d.x - 4.2);
+    const x1 = Math.max(2.6, dest - 4.2), dist = Math.abs(x1 - boat.x);
+    day.ride = { x0: boat.x, x1, dest, zone: z, t: 0, dur: Math.max(1.1, Math.min(3, dist / 30)), dir: x1 >= boat.x ? 1 : -1, oar: 0 };
+    d.x = boat.x; d.vx = 0; A.play('grab'); see('boat');
   }
+  function updateRide(dt, B) {
+    const day = G.day, d = day.d, r = day.ride, boat = day.boat; r.t += dt;
+    const u = Math.min(1, r.t / r.dur), e = u * u * (3 - 2 * u);
+    boat.x = r.x0 + (r.x1 - r.x0) * e; boat.dir = r.dir; boat.v = (r.x1 - r.x0) * 6 * u * (1 - u) / r.dur;
+    d.x = boat.x; d.vx = 0; d.y = 0; d.facing = r.dir; d.breath = Math.min(B, d.breath + B * dt / 2.4); day.float.x = boat.x - r.dir * 2.9;
+    r.oar -= dt; if (r.oar <= 0) { r.oar = 0.42; A.play('oar'); }
+    if (Math.random() < dt * 40) day.wake.push({ x: boat.x - r.dir * (1.4 + Math.random() * 1.2), t: 1 });
+    A.setBreath(null); A.setDepth(0);
+    if (u >= 1) { day.ride = null; boat.v = 0; d.x = r.dest; d.facing = 1; day.float.x = r.dest - 1.2; A.play('splash'); toast(L().rowTo(L().zones[r.zone])); }
+  }
+  function openGuide() { G.guideBack = G.modal === 'pause' ? 'pause' : null; G.modal = 'guide'; }
   function tryDive() {
     const day = G.day, d = day.d, B = R.breathOf(G.run);
     if (day.divesLeft <= 0) { toast(L().tip.ashore); return; }
@@ -883,7 +960,7 @@ const Game = (() => {
     const d = day.d; if (!day.blackout && d.carry.length) { day.haul.push(...d.carry); d.carry = []; }
     const before = G.run.money, sold = R.sell(G.run, day.haul);
     G.ledger = { haul: day.haul, sold, before, blackout: day.blackout };
-    for (const c of day.haul) { const rec = Save.data.stats.records; if (!rec[c.kind] || c.size > rec[c.kind]) rec[c.kind] = Math.round(c.size * 10) / 10; G.run.stats.taken++; if (!R.ripe(c)) G.run.stats.young++; }
+    for (const c of day.haul) { const rec = Save.data.stats.records, cnt = Save.data.stats.caught || (Save.data.stats.caught = {}); cnt[c.kind] = (cnt[c.kind] | 0) + 1; if (!rec[c.kind] || c.size > rec[c.kind]) rec[c.kind] = Math.round(c.size * 10) / 10; G.run.stats.taken++; if (!R.ripe(c)) G.run.stats.young++; }
     G.screen = 'coop'; G.toast = null; A.setBreath(null); A.setDepth(0); if (sold > 0) A.play('coin');
   }
   function sleep() {
@@ -961,11 +1038,13 @@ const Game = (() => {
     for (const k of day.ink) { ctx().fillStyle = 'rgba(15,10,12,' + Math.min(0.75, k.t * 0.5) + ')'; ctx().beginPath(); ctx().arc(V.sx(k.x), V.sy(k.y), 40 + (1.6 - k.t) * 50, 0, 7); ctx().fill(); }
     /* float and the line to it */
     const fx = V.sx(day.float.x), fy = V.sy(0); V.tewak(fx, fy, G.t, day.haul.length);
+    for (const w of day.wake) { ctx().fillStyle = 'rgba(235,248,244,' + (w.t * 0.55) + ')'; ctx().beginPath(); ctx().ellipse(V.sx(w.x), fy + 2, 8 + (1 - w.t) * 26, 3, 0, 0, 7); ctx().fill(); }
+    V.boat(V.sx(day.boat.x), fy, G.t, { dir: day.boat.dir, phase: day.boat.phase, v: day.boat.v, rider: day.ride ? run.gear.suit : null });
     /* diver */
     const px = V.sx(d.x), py = V.sy(d.y) + (d.under ? 0 : -2);
-    V.diver(px, py, d.under ? d.ang : 0, d.kick, run.gear.suit, d.facing, d.carry.length);
+    if (!day.ride) V.diver(px, py, d.under ? d.ang : 0, d.kick, run.gear.suit, d.facing, d.carry.length);
     /* the carried catch hangs at the hip */
-    d.carry.forEach((c, i) => { ctx().save(); ctx().globalAlpha = 0.9; ctx().translate(px - d.facing * (6 + i * 7), py + 14 + i * 2); ctx().scale(0.38, 0.38); V.drawAt(Object.assign({ wx: 0 }, c), 0, 0); ctx().restore(); });
+    if (!day.ride) d.carry.forEach((c, i) => { ctx().save(); ctx().globalAlpha = 0.9; ctx().translate(px - d.facing * (6 + i * 7), py + 14 + i * 2); ctx().scale(0.38, 0.38); V.drawAt(Object.assign({ wx: 0 }, c), 0, 0); ctx().restore(); });
     for (const b of day.bubbles) { ctx().strokeStyle = 'rgba(220,245,240,0.6)'; ctx().lineWidth = 1; ctx().beginPath(); ctx().arc(V.sx(b.x), V.sy(b.y), b.r, 0, 7); ctx().stroke(); }
     /* label for the creature in reach */
     if (near && d.under && !(day.fade > 0)) label(near);
@@ -981,7 +1060,7 @@ const Game = (() => {
     const w = Math.max(...lines.map(s => V.width(s, 14))) + 28; V.panel(x - w / 2, y - 26, w, 72, 0.78);
     V.text(lines[2], x, y + 32, 12, left <= 2 ? C.red : C.muted, 'center');
     V.text(lines[0], x, y - 9, 15, C.cotton, 'center', V.F.ui, '600'); V.text(lines[1], x, y + 12, 13, ripe ? C.hi : '#9fd3c6', 'center');
-    if (!G.day.skill) { const full = G.day.d.carry.length >= R.capOf(G.run), many = inReach(G.day.d).length > 1; V.text(full ? l.full : (l.tip.take + ' · ' + l.skill[c.kind] + (many ? ' · ' + l.next : '')), x, y + 62, 13, full ? C.red : C.cotton, 'center'); }
+    if (!G.day.skill) { const full = G.day.d.carry.length >= R.capOf(G.run), many = inReach(G.day.d).length > 1; V.text(full ? l.full : (l.tip.take + ' · ' + l.skill[c.kind] + (many ? ' · ' + l.nextOne : '')), x, y + 62, 13, full ? C.red : C.cotton, 'center'); }
   }
   function skillUI(s) {
     const l = L(), x = V.sx(s.c.wx), y = V.sy(s.c.d) + 54; V.panel(x - 120, y - 6, 240, 46, 0.8); V.text(l.skill[s.kind], x, y + 6, 13, C.cotton, 'center');
@@ -1019,18 +1098,30 @@ const Game = (() => {
     c.strokeStyle = 'rgba(159,211,198,0.6)'; c.lineWidth = 1; c.beginPath(); c.moveTo(gx - 8, gy0 + 8 / 22 * gh); c.lineTo(gx + 14, gy0 + 8 / 22 * gh); c.stroke();
     c.fillStyle = C.cotton; c.beginPath(); c.arc(gx + 3, gy0 + Math.max(0, d.y) / 22 * gh, 6, 0, 7); c.fill();
     if (!d.under) reefStrip();
+    keyBar();
     if (G.toast) { const s = G.toast, a = Math.min(1, s.t); c.globalAlpha = a; const lines = V.wrap(s.s, 17, 640); const h = 24 + lines.length * 24; V.panel(W / 2 - 340, H - 150 - h / 2, 680, h, 0.8); lines.forEach((t, i) => V.text(t, W / 2, H - 150 - h / 2 + 24 + i * 24, 17, s.col, 'center')); c.globalAlpha = 1; }
   }
   /* the reef at a glance, shown at the surface: ripe and young per zone */
   function reefStrip() {
-    const l = L(), c = ctx(), x0 = W / 2 - 300, y0 = 62, w = 600; V.panel(x0, y0, w, 58, 0.5); V.text(l.reefHealth, x0 + 14, y0 + 16, 12, C.muted);
+    const l = L(), c = ctx(), x0 = 356, y0 = 62, w = 620, d = G.day.d, here = zoneOf(d.x); V.panel(x0, y0, w, 62, 0.55);
     const reach = R.reachable(G.run);
-    V.text(l.boat, x0 + w / 2, y0 + 72, 12, C.muted, 'center');
-    R.ZONES.forEach((z, i) => { const zx = x0 + 70 + i * 106, items = G.run.reef.items.filter(cc => cc.zone === i), rp = items.filter(R.ripe).length;
-      const hot = hit(zx - 6, y0 + 4, 100, 52, () => rowTo(i)); if (hot) { c.fillStyle = 'rgba(232,105,42,0.25)'; V.rr(zx - 6, y0 + 4, 100, 52, 6); c.fill(); }
-      c.globalAlpha = reach.includes(i) ? 1 : 0.45; V.text(l.zones[i], zx, y0 + 16, 12, C.cotton);
-      c.fillStyle = 'rgba(255,255,255,0.1)'; c.fillRect(zx, y0 + 30, 92, 8); c.fillStyle = C.hi; c.fillRect(zx, y0 + 30, 92 * Math.min(1, rp / z.cap), 8); c.fillStyle = '#9fd3c6'; c.fillRect(zx + 92 * Math.min(1, rp / z.cap), y0 + 30, 92 * Math.min(1, (items.length - rp) / z.cap), 8);
-      V.text(rp + ' / ' + items.length, zx, y0 + 48, 11, C.muted); c.globalAlpha = 1; });
+    /* a small boat glyph */
+    c.strokeStyle = C.cotton; c.lineWidth = 2; c.lineCap = 'round'; c.beginPath(); c.moveTo(x0 + 14, y0 + 22); c.quadraticCurveTo(x0 + 30, y0 + 34, x0 + 48, y0 + 20); c.lineTo(x0 + 14, y0 + 22); c.stroke(); c.beginPath(); c.moveTo(x0 + 24, y0 + 12); c.lineTo(x0 + 12, y0 + 32); c.stroke();
+    V.text(l.boatShort, x0 + 30, y0 + 47, 11, C.cotton, 'center');
+    R.ZONES.forEach((z, i) => { const zx = x0 + 66 + i * 110, items = G.run.reef.items.filter(cc => cc.zone === i), rp = items.filter(R.ripe).length;
+      const hot = hit(zx - 8, y0 + 5, 104, 52, () => rowTo(i));
+      c.fillStyle = hot ? 'rgba(232,105,42,0.32)' : 'rgba(236,231,220,0.07)'; V.rr(zx - 8, y0 + 5, 104, 52, 7); c.fill(); if (i === here) { c.strokeStyle = C.tewak; c.lineWidth = 1.5; c.stroke(); }
+      c.fillStyle = 'rgba(236,231,220,0.92)'; V.rr(zx - 3, y0 + 10, 17, 17, 4); c.fill(); V.text(String(i + 1), zx + 5.5, y0 + 19.5, 12, '#14242a', 'center', V.F.ui, '700');
+      c.globalAlpha = reach.includes(i) ? 1 : 0.5; V.text(l.zones[i], zx + 20, y0 + 19, 12, C.cotton);
+      const fr = Math.min(1, rp / z.cap), fy2 = Math.min(1 - fr, (items.length - rp) / z.cap);
+      c.fillStyle = 'rgba(255,255,255,0.1)'; c.fillRect(zx - 2, y0 + 33, 92, 7); c.fillStyle = C.hi; c.fillRect(zx - 2, y0 + 33, 92 * fr, 7); c.fillStyle = '#9fd3c6'; c.fillRect(zx - 2 + 92 * fr, y0 + 33, 92 * fy2, 7);
+      V.text(rp + ' / ' + items.length, zx - 2, y0 + 49, 11, C.muted); c.globalAlpha = 1; });
+    if (!G.day.ride) V.text(l.boat, x0 + w / 2, y0 + 77, 13, C.cotton, 'center');
+  }
+  /* the keys that matter right now, always on screen */
+  function keyBar() {
+    const l = L(), day = G.day; if (day.ride || day.fade > 0) return; const s = day.d.under ? l.keys.under : l.keys.surface, w = V.width(s, 13) + 36;
+    V.panel(W / 2 - w / 2, H - 42, w, 30, 0.5); V.text(s, W / 2, H - 27, 13, '#d5dedb', 'center');
   }
   function tips() {
     const l = L(), d = G.day.d; let t = null;
@@ -1039,6 +1130,8 @@ const Game = (() => {
     else if (d.under && !seen('move') && G.day.divesLeft === R.DIVE_MIN - 1 && d.y < 3) t = l.tip.move;
     else if (d.under && d.breath / R.breathOf(G.run) < 0.3) t = l.tip.low;
     else if (!d.under && G.day.divesLeft <= 0) t = l.tip.ashore;
+    else if (!d.under && seen('dive') && !seen('boat')) t = l.tip.boat;
+    if (G.day.ride) return;
     if (d.under && d.y > 3) see('move');
     if (!t) return; const lines = V.wrap(t, 17, 640), h = 24 + lines.length * 24; V.panel(W / 2 - 340, H - 110 - h / 2, 680, h, 0.7); lines.forEach((s, i) => V.text(s, W / 2, H - 110 - h / 2 + 24 + i * 24, 17, d.under && t === l.tip.low ? C.red : C.cotton, 'center'));
   }
@@ -1048,6 +1141,7 @@ const Game = (() => {
     const l = L(), run = G.run, lg = G.ledger, c = ctx();
     V.cam.x = 2; V.cam.y = 0.6; V.setDiver(null); V.world(G.t); c.fillStyle = 'rgba(30,18,12,0.45)'; c.fillRect(0, 0, W, H);
     V.paper(70, 50, 560, 620); V.text(l.coop, 100, 92, 30, C.paperInk, 'left', V.F.title, '700');
+    { const gh = hit(506, 74, 104, 34, openGuide); V.inkButton(506, 74, 104, 34, l.guide + ' (G)', gh); }
     V.text(l.haul, 100, 136, 15, '#6a5a48');
     const groups = {}; for (const it of lg.haul) { const g = groups[it.kind] || (groups[it.kind] = { n: 0, young: 0, v: 0 }); g.n++; if (!R.ripe(it)) g.young++; g.v += R.priceOf(it.kind, it.size); }
     let y = 172; if (!lg.haul.length) V.text(lg.blackout ? l.blackout.split(/[.。]/)[0] : l.none, 100, y, 16, C.paperInk);
@@ -1120,8 +1214,8 @@ const Game = (() => {
     V.text(l.title, W / 2, 170, Save.data.lang === 'zh' ? 86 : 96, C.cotton, 'center', V.F.title, '700');
     V.text(Save.data.lang === 'zh' ? 'SUMBI' : '一口气', W / 2, 238, 22, C.tewak, 'center', V.F.title, '600');
     const has = !!Save.data.run, items = []; if (has) items.push([l.cont, () => { const r = Save.loadRun(); if (r) { G.run = r; startDay(); } else { Save.persist(null); } }]);
-    items.push([l.newSeason, () => newSeason()], [l.how, () => { G.modal = 'how'; G.howPage = 0; }], [l.settings, () => { G.modal = 'settings'; }]);
-    items.forEach(([t, fn], i) => { const y = 360 + i * 64, hot = hit(W / 2 - 150, y, 300, 50, fn); V.button(W / 2 - 150, y, 300, 50, t, hot, i === 0); });
+    items.push([l.newSeason, () => newSeason()], [l.guide, openGuide], [l.how, () => { G.modal = 'how'; G.howPage = 0; }], [l.settings, () => { G.modal = 'settings'; }]);
+    items.forEach(([t, fn], i) => { const y = 330 + i * 62, hot = hit(W / 2 - 150, y, 300, 48, fn); V.button(W / 2 - 150, y, 300, 48, t, hot, i === 0); });
     V.text(l.version, W - 20, H - 20, 12, C.muted, 'right');
   }
   function drawModal() {
@@ -1142,9 +1236,30 @@ const Game = (() => {
       const last = G.howPage === l.howPages.length - 1, a = hit(W / 2 - 230, 500, 200, 46, () => { G.howPage = Math.max(0, G.howPage - 1); }), b = hit(W / 2 + 30, 500, 200, 46, () => { if (last) G.modal = G.screen === 'dive' ? 'pause' : null; else G.howPage++; });
       V.button(W / 2 - 230, 500, 200, 46, l.back, a); V.button(W / 2 + 30, 500, 200, 46, last ? l.close : l.next, b, true);
     } else if (G.modal === 'pause') {
-      V.panel(W / 2 - 200, 170, 400, 380, 0.95); V.text(l.pause, W / 2, 215, 32, C.cotton, 'center', V.F.title, '700');
-      [[l.resume, () => { G.modal = null; }], [l.how, () => { G.modal = 'how'; G.howPage = 0; }], [l.settings, () => { G.modal = 'settings'; }], [l.quit, () => { G.modal = null; G.screen = 'title'; A.setDepth(0); A.setBreath(null); }]]
-        .forEach(([t, fn], i) => { const y = 260 + i * 66, hot = hit(W / 2 - 140, y, 280, 50, fn); V.button(W / 2 - 140, y, 280, 50, t, hot, i === 0); });
+      V.panel(W / 2 - 200, 140, 400, 450, 0.95); V.text(l.pause, W / 2, 186, 32, C.cotton, 'center', V.F.title, '700');
+      [[l.resume, () => { G.modal = null; }], [l.guide, openGuide], [l.how, () => { G.modal = 'how'; G.howPage = 0; }], [l.settings, () => { G.modal = 'settings'; }], [l.quit, () => { G.modal = null; G.screen = 'title'; A.setDepth(0); A.setBreath(null); }]]
+        .forEach(([t, fn], i) => { const y = 228 + i * 68, hot = hit(W / 2 - 140, y, 280, 50, fn); V.button(W / 2 - 140, y, 280, 50, t, hot, i === 0); });
+    } else if (G.modal === 'guide') {
+      const rec = Save.data.stats.records || {}, cnt = Save.data.stats.caught || {}, num = v => (v % 1 ? v.toFixed(1) : String(v));
+      V.panel(60, 34, 1160, 652, 0.97); V.text(l.guide, 96, 76, 32, C.cotton, 'left', V.F.title, '700'); V.text(l.guideSub, 96, 108, 14, C.muted);
+      const ch = hit(1090, 56, 106, 38, () => { G.modal = G.guideBack || null; }); V.button(1090, 56, 106, 38, l.close, ch, true); V.text('G / Esc', 1076, 76, 12, C.muted, 'right');
+      R.KIND_IDS.forEach((k, i) => {
+        const K = R.KINDS[k], x = 84 + i * 224, y = 132, w = 212, h = 536, u = l.unit[k];
+        c.fillStyle = 'rgba(236,231,220,0.06)'; V.rr(x, y, w, h, 10); c.fill(); c.strokeStyle = 'rgba(236,231,220,0.16)'; c.lineWidth = 1; c.stroke();
+        const g = c.createLinearGradient(0, y + 10, 0, y + 130); g.addColorStop(0, '#2a7f80'); g.addColorStop(1, '#0f3b47'); c.fillStyle = g; V.rr(x + 10, y + 10, w - 20, 120, 8); c.fill();
+        const sc = k === 'weed' ? 0.95 : 1.35; c.save(); V.rr(x + 10, y + 10, w - 20, 120, 8); c.clip(); c.translate(x + w / 2, y + (k === 'weed' ? 112 : 88)); c.scale(sc, sc); V.drawAt({ kind: k, size: K.max * 0.95, wx: 0, d: 0, id: 1 }, 0, 0); c.restore();
+        V.text(l.kinds[k], x + 14, y + 153, 20, C.cotton, 'left', V.F.ui, '600');
+        const fs = Save.data.lang === 'zh' ? 14 : 12.5;
+        let ty = y + 180; const row = (label, body, col) => { V.text(label, x + 14, ty, 11, C.muted); ty += 17; for (const ln of V.wrap(body, fs, w - 34)) { V.text(ln, x + 14, ty, fs, col || C.cotton); ty += fs + 5; } ty += 7; };
+        const zs = K.zone, d0 = R.ZONES[zs[0]].d0, d1 = R.ZONES[zs[zs.length - 1]].d1;
+        row(l.g.lives, zs.map(z => l.zones[z]).join(Save.data.lang === 'zh' ? '、' : ', ') + ' · ' + l.g.depth(d0, d1));
+        row(l.g.size, l.g.sizeLine(num(K.ripe) + ' ' + u, num(K.max) + ' ' + u, Math.ceil((K.ripe - K.start) / K.grow)));
+        row(l.g.worth, l.g.worthLine(R.priceOf(k, K.ripe).toFixed(0), R.priceOf(k, K.max).toFixed(0)), C.hi);
+        row(l.g.knack, l.knackLong[k]);
+        const has = rec[k] > 0; V.text(l.g.record, x + 14, y + h - 44, 11, C.muted);
+        V.text(has ? num(+rec[k]) + ' ' + u : l.g.none, x + 14, y + h - 24, 15, has ? C.hi : C.muted, 'left', V.F.ui, '600');
+        if ((cnt[k] | 0) > 0) V.text(l.g.caught(cnt[k] | 0), x + w - 14, y + h - 24, 11, C.muted, 'right');
+      });
     }
   }
 
@@ -1152,7 +1267,7 @@ const Game = (() => {
   let last = 0;
   function frame(now) {
     const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now; G.t += dt;
-    P.pollPad(b => { const map = { a: 'e', b: 'q', y: 'r', start: 'Escape', x: 'Tab', back: 'Escape' }; if (G.screen === 'dive' && map[b]) onKey(map[b]); else if (b === 'a' && G.screen !== 'dive') onKey('Enter'); });
+    P.pollPad(b => { const map = { a: 'e', b: 'q', y: 'r', start: 'Escape', x: 'Tab', back: 'Escape', rb: 'g' }; if (b === 'lb' && G.screen === 'dive' && !G.modal && G.day) rowTo((zoneOf(G.day.d.x) + 1) % R.ZONES.length); else if (G.modal === 'guide' && (b === 'a' || b === 'b')) onKey('Escape'); else if (G.screen === 'dive' && map[b]) onKey(map[b]); else if (b === 'rb') onKey('g'); else if (b === 'a') onKey('Enter'); });
     if (!G.modal && G.screen === 'dive') updateDive(dt);
     if (G.toast) { G.toast.t -= dt; if (G.toast.t <= 0) G.toast = null; }
     A.tick();
@@ -1172,10 +1287,12 @@ const Game = (() => {
   }
   function onKey(key, e) {
     A.unlock(); A.setVol(Save.data.vol);
+    if (G.modal === 'guide') { if (key === 'Escape' || key === 'Enter' || key === 'g' || key === 'G') G.modal = G.guideBack || null; return; }
+    if (key === 'g' || key === 'G') { if (G.modal === null || G.modal === 'pause') { openGuide(); return; } }
     if (G.modal) { if (key === 'Escape') { G.modal = G.modal === 'pause' ? null : (G.screen === 'dive' ? 'pause' : null); } else if (key === 'Enter' && G.modal === 'how') { if (G.howPage < L().howPages.length - 1) G.howPage++; else G.modal = G.screen === 'dive' ? 'pause' : null; } return; }
     if (G.screen === 'dive') {
       if (key === 'Escape') { G.modal = 'pause'; return; }
-      const day = G.day; if (!day || day.done || day.fade > 0) return;
+      const day = G.day; if (!day || day.done || day.fade > 0 || day.ride) return;
       if (day.skill && day.skill.kind === 'octopus' && octoKey(key)) return;
       if (key === 'e' || key === 'E' || key === ' ') { if (day.skill) skillPress(); else { const c = nearest(day.d); if (c) startSkill(c); } return; }
       if (key === 'q' || key === 'Q') { dropLast(); return; }
@@ -1195,7 +1312,7 @@ const Game = (() => {
     P.onPointer(onDown, p => { G.mouse = p; }, () => {}, () => {});
     P.onKey(onKey);
     P.onHide(() => { if (G.screen === 'dive' && !G.modal) G.modal = 'pause'; });
-    if (typeof DEBUG_BUILD !== 'undefined' && DEBUG_BUILD) window.__g = { G, R, Save, A, V, place, rowTo, inReach, newSeason, startDay, endDay, sleep, take, startSkill, nearest, client: (x, y) => ({ x: P.ox + x * P.scale, y: P.oy + y * P.scale }) };
+    if (typeof DEBUG_BUILD !== 'undefined' && DEBUG_BUILD) window.__g = { G, R, Save, A, V, place, rowTo, inReach, openGuide, zoneOf, newSeason, startDay, endDay, sleep, take, startSkill, nearest, client: (x, y) => ({ x: P.ox + x * P.scale, y: P.oy + y * P.scale }) };
     P.frame(frame);
   }
   return { boot };
