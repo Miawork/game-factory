@@ -449,7 +449,7 @@ const STRS = {
     reefHealth: 'Reef', ripeCount: n => n + ' ripe', youngCount: n => n + ' young',
     weekPaid: (w, n) => 'Week ' + w + ' paid: ' + n + '.', broke: 'You could not pay. The season is over.', won: 'You paid every week. The season is done.',
     seasonOver: 'Season over', stats: (w, m) => 'Weeks paid: ' + w + ' · Money left: ' + m, again: 'New season', menu: 'Title',
-    lang: 'Language', vol: 'Sound', music: 'Music', clear: 'Clear progress', cleared: 'Progress cleared', on: 'On', off: 'Off',
+    lang: 'Language', vol: 'Sound', music: 'Music', clear: 'Clear progress', cleared: 'Progress cleared', copied: 'Seed copied', on: 'On', off: 'Off',
     controls: 'Swim: arrows / WASD · Kick: Shift · Take: E · Next target: Tab · Drop: Q · Boat: 1–7 · Air tank: F (pad Y) · Backpack: B · Field guide: G · Ashore: R · Pause: Esc · Pad: A take, B drop, X next target, Y ashore, LB boat to the next zone, RB field guide, Start pause',
     credits: 'Textures: ambientCG (CC0). Fonts: Cormorant Garamond, Work Sans (OFL). Music: made with Suno. Sound effects: synthesized.',
     howPages: [
@@ -550,7 +550,7 @@ const STRS = {
     reefHealth: '礁石', ripeCount: n => n + ' 只成熟', youngCount: n => n + ' 只还小',
     weekPaid: (w, n) => '第 ' + w + ' 周交了 ' + n + '。', broke: '交不出钱，这一季结束了。', won: '每周都交上了，这一季圆满结束。',
     seasonOver: '这一季结束', stats: (w, m) => '交上的周数：' + w + ' · 剩下的钱：' + m, again: '再来一季', menu: '回标题',
-    lang: '语言', vol: '音效', music: '音乐', clear: '清除进度', cleared: '进度已清除', on: '开', off: '关',
+    lang: '语言', vol: '音效', music: '音乐', clear: '清除进度', cleared: '进度已清除', copied: '种子已复制', on: '开', off: '关',
     controls: '游动：方向键 / WASD · 用力蹬：Shift · 采：E · 换目标：Tab · 丢：Q · 坐船：1～7 · 氧气瓶：F（手柄 Y）· 背包：B · 图鉴：G · 上岸：R · 暂停：Esc · 手柄：A 采、B 丢、X 换目标、Y 上岸、LB 坐船去下一区、RB 图鉴、Start 暂停',
     credits: '材质：ambientCG（CC0）。字体：Cormorant Garamond、Work Sans（OFL）。音乐：用 Suno 制作。音效：程序合成。',
     howPages: [
@@ -989,13 +989,16 @@ const View = (() => {
   const floorCache = [], BASIN = { x0: Rules.ZX[4] + 2.5, x1: Rules.ZX[4] + 13.5, d: 20 };
   /* where the old ship lies in that sand: stern to the left, the broken end dug in a little deeper */
   const WRECK = { x0: BASIN.x0 + 1.4, len: 9.2, ang: 0.03, d0: BASIN.d + 0.22, x: BASIN.x0 + 1.4 + 4.6, d: BASIN.d };
+  /* the seed shapes the sea floor: where the ridges, gullies and boulders fall in each zone (depth ranges stay the zone's own) */
+  let terrainSeed = 11, tp = [0, 0, 0, 1, 1];
+  function setTerrain(seed) { const s = ((seed | 0) % 2147483647) || 11; if (s === terrainSeed) return; terrainSeed = s; const r = Rules.makeRng(s * 2654435761 + 17); r(); tp = [r() * 6.3, r() * 6.3, r() * 6.3, 0.75 + r() * 0.6, 0.8 + r() * 0.5]; floorCache.length = 0; decor = null; }
   function floorAt(x) {
     if (!floorCache.length) {
-      const r = Rules.makeRng(11);
+      const r = Rules.makeRng(terrainSeed);
       for (let k = 0; k < (Rules.REEF_W + 30) * 4; k++) {
         const xx = k / 4 - 10; let z = 0; while (z < Rules.ZONES.length - 1 && xx >= Rules.ZX[z + 1]) z++;
         const Z = Rules.ZONES[z], mid = (Z.d0 + Z.d1) / 2 + 0.6, amp = (Z.d1 - Z.d0) / 2 + 0.4;
-        const base = xx < 0 ? 1.6 : mid, jitter = xx < 0 ? 0 : Math.sin(xx * 0.55 + z) * amp * 0.75 + Math.sin(xx * 1.7) * amp * 0.25 + (r() - 0.5) * 0.3;
+        const base = xx < 0 ? 1.6 : mid, jitter = xx < 0 ? 0 : Math.sin(xx * 0.55 * tp[3] + z + tp[0]) * amp * 0.75 + Math.sin(xx * 1.7 * tp[4] + tp[1]) * amp * 0.25 + Math.sin(xx * 0.23 + tp[2]) * amp * 0.2 + (r() - 0.5) * 0.3;
         floorCache.push(xx > Rules.REEF_W ? Rules.MAX_D + 2 : base + jitter);
       }
       for (let pass = 0; pass < 2; pass++) for (let k = 1; k < floorCache.length - 1; k++) floorCache[k] = (floorCache[k - 1] + floorCache[k] * 2 + floorCache[k + 1]) / 4;
@@ -1010,13 +1013,13 @@ const View = (() => {
   /* static decoration, made once */
   let decor = null;
   function makeDecor() {
-    const r = Rules.makeRng(23); decor = { rocks: [], corals: [], kelp: [], snow: [] };
+    const r = Rules.makeRng(terrainSeed * 7 + 23); decor = { rocks: [], corals: [], kelp: [], snow: [] };
     for (let x = -2; x < Rules.REEF_W + 8; x += 3 + r() * 4) { const f = floorAt(x), rk = { x, w: 1.4 + r() * 2.4, h: 0.6 + r() * 1.6, f, s: r() }; if (!inBasin(x, 2.6)) decor.rocks.push(rk); }
     for (let i = 0; i < 70; i++) { const x = Rules.ZX[2] + r() * (Rules.REEF_W - Rules.ZX[2]); const co = { x, d: floorAt(x) - 0.2 - r() * 2.5, s: 0.5 + r() * 0.9, c: r() < 0.6 ? C.coral : C.coralY, p: r() * 6 }; if (!inBasin(x, 1.6)) decor.corals.push(co); }
     for (let i = 0; i < 40; i++) { const x = r() * Rules.ZX[2]; decor.kelp.push({ x, d: floorAt(x), h: 1.5 + r() * 3, p: r() * 6 }); }
     for (let i = 0; i < 110; i++) decor.snow.push({ x: r() * W, y: r() * H, s: 0.5 + r() * 1.6, v: 4 + r() * 10, a: 0.25 + r() * 0.45 });
     /* joints in the basalt: fine cracks running down from the top of the rock, and short ledges inside it */
-    const rc = Rules.makeRng(131); decor.cracks = []; decor.ledges = []; decor.motes = [];
+    const rc = Rules.makeRng(terrainSeed * 13 + 131); decor.cracks = []; decor.ledges = []; decor.motes = [];
     for (let x = 0.6; x < Rules.REEF_W + 4; x += 0.8 + rc() * 2.2) decor.cracks.push({ x, len: 0.35 + rc() * 1.5, lean: (rc() - 0.5) * 0.5, j: [rc() - 0.5, rc() - 0.5, rc() - 0.5], fork: rc() < 0.4 ? (rc() < 0.5 ? -1 : 1) : 0 });
     for (let x = 0; x < Rules.REEF_W + 4; x += 1.2 + rc() * 2.4) decor.ledges.push({ x, dy: 1 + rc() * 5, w: 0.5 + rc() * 1.6, sag: (rc() - 0.5) * 0.3 });
     /* the rock is a pile of old boulders: their shapes show faintly inside it */
@@ -1672,7 +1675,7 @@ const View = (() => {
     ctx.save(); hull(); ctx.clip(); ctx.fillStyle = 'rgba(47,140,138,0.5)'; ctx.fillRect(-72, 2, 160, 12); ctx.restore();
     ctx.restore();
   }
-  return { C, F, PX, cam, sx, sy, floorAt, setDiver, boat, stone, jar, treasure, tank, wreck, WRECK, BASIN, glow: glowSprite, loadTex, pattern, text, width, wrap, rr, panel, paper, button, inkButton, world, creature, drawAt, diver, tewak, set ctx(v) { ctx = v; }, get ctx() { return ctx; } };
+  return { C, F, PX, cam, sx, sy, floorAt, setTerrain, setDiver, boat, stone, jar, treasure, tank, wreck, WRECK, BASIN, glow: glowSprite, loadTex, pattern, text, width, wrap, rr, panel, paper, button, inkButton, world, creature, drawAt, diver, tewak, set ctx(v) { ctx = v; }, get ctx() { return ctx; } };
 })();
 
 /* Game: screens, the real-time dive, the evening at the co-op, the night on the reef. */
@@ -1691,7 +1694,7 @@ const Game = (() => {
   /* ---------- season and day ---------- */
   const freshStats = () => ({ taken: 0, young: 0, blackouts: 0, days: [], today: [] });
   function newSeason(seed) {
-    G.run = R.newRun(seed == null ? (Date.now() % 1e9) : seed); G.run.stats = freshStats(); G.run.week0 = R.ripeByZone(G.run.reef);
+    G.run = R.newRun(seed == null ? (Date.now() % 1e9) : seed); V.setTerrain(G.run.seed); G.run.stats = freshStats(); G.run.week0 = R.ripeByZone(G.run.reef);
     Save.data.stats.seasons++; startDay();
   }
   /* next spring on the same reef: she keeps her gear and rank, the reef has rested */
@@ -1712,7 +1715,7 @@ const Game = (() => {
   }
   /* Continue: a day that was already sold resumes at the co-op that evening, not at the morning again. */
   function resume(r) {
-    G.run = r; if (!r.stats) r.stats = {}; if (!r.stats.days) r.stats.days = []; if (!r.stats.today) r.stats.today = []; if (!r.week0) r.week0 = R.ripeByZone(r.reef);
+    G.run = r; V.setTerrain(r.seed); if (!r.stats) r.stats = {}; if (!r.stats.days) r.stats.days = []; if (!r.stats.today) r.stats.today = []; if (!r.week0) r.week0 = R.ripeByZone(r.reef);
     if (r.awaitSpring) { for (const c of r.reef.items) place(c); G.over = overOf(r, true); G.day = null; G.modal = null; G.toast = null; G.screen = 'over'; return; }
     if (r.evening) { for (const c of r.reef.items) place(c); G.ledger = { haul: [], sold: 0, before: r.money, blackout: false, resumed: true }; G.day = null; G.modal = null; G.toast = null; G.screen = 'coop'; }
     else startDay();
@@ -2346,13 +2349,28 @@ const Game = (() => {
     V.paper(150, 160, 980, 380);
     V.text(gr.letter, 270, 300, 120, gr.g >= 3 ? '#3f6a46' : gr.g >= 2 ? '#b8862e' : '#a8392c', 'center', V.F.title, '700'); V.text(l.gradeName[gr.g], 270, 384, 15, C.paperInk, 'center');
     V.text(l.gradeWhy(Math.round(gr.ratio * 100)), 270, 410, 12, '#6a5a48', 'center');
-    const rows = [[l.weeksPaid, o.weeks + ' / ' + R.WEEKS], [l.money, fmt(o.money)], [l.youngTaken, String(o.young)], [l.giants, String(gr.giants)], [l.blackoutsN, String(o.blackouts)], [l.seed, String(o.seed)]];
+    const rows = [[l.weeksPaid, o.weeks + ' / ' + R.WEEKS], [l.money, fmt(o.money)], [l.youngTaken, String(o.young)], [l.giants, String(gr.giants)], [l.blackoutsN, String(o.blackouts)]];
     rows.forEach(([a, b], i) => { V.text(a, 420, 214 + i * 34, 16, C.paperInk); V.text(b, 700, 214 + i * 34, 17, C.paperInk, 'right', V.F.ui, '700'); });
     V.text(l.reefNow, 760, 214, 14, '#6a5a48');
     R.ZONES.forEach((z, i) => { const a = gr.start[i], b = gr.end[i], yy = 248 + i * 34; V.text(l.zones[i], 760, yy, 14, C.paperInk); c.fillStyle = 'rgba(42,34,25,0.12)'; c.fillRect(880, yy - 5, 120, 10); c.fillStyle = b >= a ? '#5f8f86' : '#b8862e'; c.fillRect(880, yy - 5, 120 * Math.min(1, b / Math.max(1, a * 1.5)), 10); c.fillStyle = C.paperInk; c.fillRect(880 + 120 / 1.5, yy - 8, 1.5, 16); V.text(a + ' → ' + b, 1100, yy, 13, C.paperInk, 'right'); });
+    seedChip(o.seed, 560, 384, C.paperInk, 'rgba(42,34,25,0.08)');
     V.text(o.won ? l.nextSpringNote(o.year + 1, fmt(R.duesOf({ year: o.year + 1 }, 0))) : l.overNote, 640, 506, 14, '#6a5a48', 'center');
     const a = hit(W / 2 - 290, 580, 280, 52, () => (o.won ? nextSpring() : newSeason())), b = hit(W / 2 + 10, 580, 280, 52, () => { G.screen = 'title'; });
     V.button(W / 2 - 290, 580, 280, 52, o.won ? l.nextSpring(o.year + 1) : l.again, a, true); V.button(W / 2 + 10, 580, 280, 52, l.menu, b);
+  }
+  /* copy the season's seed to the clipboard, with a fallback for pages where the clipboard API is not allowed */
+  function copySeed(seed) {
+    const t = String(seed), done = () => { toast(L().copied); sfx('ui'); };
+    const old = () => { try { const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); done(); } catch (e) {} };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, old); else old(); } catch (e) { old(); }
+  }
+  /* the seed with a copy button: two overlapping pages as the icon, no words */
+  function seedChip(seed, cx, y, ink, plate) {
+    const c = ctx(), l = L(), label = l.seed + '  ' + seed; c.font = '600 15px ' + V.F.ui; const tw = c.measureText(label).width, w = tw + 58, x = cx - w / 2;
+    const hot = hit(x, y - 17, w, 34, () => copySeed(seed));
+    c.fillStyle = hot ? 'rgba(232,105,42,0.22)' : plate; V.rr(x, y - 17, w, 34, 17); c.fill();
+    V.text(label, x + 16, y + 1, 15, ink, 'left', V.F.ui, '600');
+    const ix = x + w - 32, iy = y - 8; c.strokeStyle = hot ? C.hi : ink; c.lineWidth = 1.6; c.lineJoin = 'round'; c.beginPath(); c.moveTo(ix + 5, iy + 4); c.lineTo(ix + 5, iy); c.lineTo(ix + 16, iy); c.lineTo(ix + 16, iy + 13); c.lineTo(ix + 11, iy + 13); c.stroke(); V.rr(ix, iy + 4, 11, 13, 2.5); c.stroke();
   }
   function drawTitle() {
     const l = L(), c = ctx(); V.cam.x = 4 + Math.sin(G.t * 0.05) * 3; V.cam.y = 0.2; V.setDiver(null); V.world(G.t);
@@ -2387,9 +2405,10 @@ const Game = (() => {
       const last = G.howPage === l.howPages.length - 1, a = hit(W / 2 - 230, 500, 200, 46, () => { G.howPage = Math.max(0, G.howPage - 1); }), b = hit(W / 2 + 30, 500, 200, 46, () => { if (last) G.modal = G.screen === 'dive' ? 'pause' : null; else G.howPage++; });
       V.button(W / 2 - 230, 500, 200, 46, l.back, a); V.button(W / 2 + 30, 500, 200, 46, last ? l.close : l.next, b, true);
     } else if (G.modal === 'pause') {
-      V.panel(W / 2 - 200, 140, 400, 450, 0.95); V.text(l.pause, W / 2, 186, 32, C.cotton, 'center', V.F.title, '700');
+      V.panel(W / 2 - 200, 140, 400, 476, 0.95); V.text(l.pause, W / 2, 186, 32, C.cotton, 'center', V.F.title, '700');
       [[l.resume, () => { G.modal = null; }], [l.guide, openGuide], [l.how, () => { G.modal = 'how'; G.howPage = 0; }], [l.settings, () => { G.modal = 'settings'; }], [l.quit, () => { G.modal = null; G.screen = 'title'; A.setDepth(0); A.setBreath(null); }]]
         .forEach(([t, fn], i) => { const y = 228 + i * 68, hot = hit(W / 2 - 140, y, 280, 50, fn); V.button(W / 2 - 140, y, 280, 50, t, hot, i === 0); });
+      if (G.run) seedChip(G.run.seed, W / 2, 584, C.muted, 'rgba(236,231,220,0.08)');
     } else if (G.modal === 'seed') {
       V.panel(W / 2 - 300, 200, 600, 300, 0.96); V.text(l.seedTitle, W / 2, 250, 28, C.cotton, 'center', V.F.title, '700'); V.text(l.seedHint, W / 2, 290, 14, C.muted, 'center');
       const t = G.seedText || ''; c.fillStyle = 'rgba(236,231,220,0.08)'; V.rr(W / 2 - 160, 320, 320, 56, 10); c.fill(); V.text(t + (Math.floor(G.t * 2) % 2 ? '|' : ' '), W / 2, 349, 30, C.cotton, 'center', V.F.ui, '600');
@@ -2506,7 +2525,7 @@ const Game = (() => {
     P.onWheel((sign, px) => { if (G.modal === 'guide') scrollGuide(Math.max(-140, Math.min(140, px || sign * 70))); });
     P.onKey(onKey);
     P.onHide(() => { if (G.screen === 'dive' && !G.modal) G.modal = 'pause'; });
-    if (typeof DEBUG_BUILD !== 'undefined' && DEBUG_BUILD) window.__g = { P, perf, G, R, Save, A, V, place, rowTo, inReach, openGuide, zoneOf, known, guideView, see, newSeason, startDay, endDay, sleep, take, startSkill, nearest, useTank, openBag, wreckSpot, setupDeep, sellAt, nextSpring, nightNext, reactions, limitX, client: (x, y) => ({ x: P.ox + x * P.scale, y: P.oy + y * P.scale }) };
+    if (typeof DEBUG_BUILD !== 'undefined' && DEBUG_BUILD) window.__g = { P, perf, G, R, Save, A, V, place, rowTo, inReach, openGuide, zoneOf, known, guideView, see, newSeason, resume, overOf, startDay, endDay, sleep, take, startSkill, nearest, useTank, openBag, wreckSpot, setupDeep, sellAt, nextSpring, nightNext, reactions, limitX, client: (x, y) => ({ x: P.ox + x * P.scale, y: P.oy + y * P.scale }) };
     P.frame(frame);
   }
   return { boot };
