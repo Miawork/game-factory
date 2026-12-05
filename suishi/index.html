@@ -950,8 +950,21 @@ const Game = (() => {
   function newGame() {
     R.CFG.level = G.meta.level; R.CFG.years = 6;
     G.g = R.newGame((Date.now() % 100000) + 7); G.g.strokes = 0; G.g.level = G.meta.level;
-    G.prog = 0; G.paused = true; G.speed = 0; G.brush = null; G.fx = []; G.toasts = []; G.end = null; G.fair = null; G.banner = null;
+    starter(G.g);
+    // the village starts alive and moving: a plain first timetable is already on the wheel and time runs; the player edits from there
+    G.prog = 0; G.paused = false; G.speed = 0; G.brush = null; G.fx = []; G.toasts = []; G.end = null; G.fair = null; G.banner = null;
     G.screen = 'play'; computeForecast(); save(); Audio.season(0);
+  }
+  /* A plain first year so nothing stands still: the first adult farms the field (sow, tend twice, harvest) and fishes otherwise;
+     the second goes to every fair, cooks at Qingming and a few other terms, and cuts wood for the winter. Village matters are left to the player. */
+  function starter(g) {
+    const A = adultsOf(g), P = t => g.places.find(p => p.type === t); if (A.length < 2) return;
+    for (let term = 0; term < 24; term++) {
+      R.pin(g, term, A[0].id, P([2, 7, 10, 13].includes(term) ? 'field' : 'river').id);
+      const b = R.FAIRS.includes(term) ? 'market' : [4, 8, 14, 20].includes(term) ? 'hearth' : [0, 1, 5, 11, 12, 16, 17, 18, 19, 22, 23].includes(term) ? 'woods' : 'river';
+      R.pin(g, term, A[1].id, P(b).id);
+    }
+    g.drags = 0;
   }
   function save() {
     // without a game in play (title screen), keep the saved run as it is: changing settings or language must never erase it
@@ -1105,6 +1118,7 @@ const Game = (() => {
     for (const id in G.shake) { G.shake[id] -= dt; if (G.shake[id] <= 0) delete G.shake[id]; }
     G.fx = G.fx.filter(f => G.t - f.t0 < f.dur); G.toasts = G.toasts.filter(f => G.t - f.t0 < 6);
     if (G.banner && G.t - G.banner.t0 > 3.4) G.banner = null;
+    if (G.meta.tut === 2 && !G.paused) G.meta.tut = 3;
     if (G.screen !== 'play' || !G.g || G.paused || G.fair || G.panel || G.end || G.t < G.hold || G.stroke) return;
     G.prog += dt * SPEEDS[G.speed] / TERM_SEC;
     if (G.prog >= 1) { G.prog = 0; endTerm(); }
